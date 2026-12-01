@@ -1,7 +1,9 @@
 import { createPrismaClient } from "./prisma-client.mjs";
 import { hashPassword } from "./fni-passwords.mjs";
+import { assertNewPassword } from "./fni-password-policy.mjs";
+import { assertCanManageUser, AuthorizationError, isAdmin } from "./fni-roles.mjs";
 
-const VALID_ROLES = new Set(["ADMIN", "FUNDACION", "COLEGIO"]);
+const VALID_ROLES = new Set(["PLATFORM_ADMIN", "ADMIN", "FUNDACION", "COLEGIO"]);
 const VALID_USER_STATUSES = new Set(["ACTIVE", "INVITED", "DISABLED"]);
 
 function toIsoOrNull(value) {
@@ -210,7 +212,7 @@ async function getUserDto(tx, userId) {
   return mapUser(user);
 }
 
-async function countOtherActiveAdmins(tx, excludedUserId) {
+async function countOtherActiveAdmins(tx, excludedUserId, roles = ["ADMIN", "PLATFORM_ADMIN"]) {
   return tx.user.count({
     where: {
       id: {
@@ -219,11 +221,23 @@ async function countOtherActiveAdmins(tx, excludedUserId) {
       status: "ACTIVE",
       roles: {
         some: {
-          role: "ADMIN",
+          role: { in: roles },
         },
       },
     },
   });
+}
+
+async function lockUserManagement(tx, actorUser) {
+  await tx.$executeRawUnsafe("SELECT pg_advisory_xact_lock(820265522)");
+  const actor = await tx.user.findUnique({
+    where: { email: actorUser.email },
+    include: { roles: true },
+  });
+  if (!actor || actor.status !== "ACTIVE") {
+    throw new AuthorizationError("Tu cuenta ya no tiene acceso a esta acción.");
+  }
+  return { ...actor, roles: actor.roles.map((role) => role.role) };
 }
 
 export function createPrismaManagementProvider() {
@@ -249,7 +263,7 @@ export function createPrismaManagementProvider() {
     async listSchools(currentUser) {
       const prisma = getClient();
       const where =
-        currentUser.roles.includes("ADMIN") || currentUser.roles.includes("FUNDACION")
+        isAdmin(currentUser) || currentUser.roles.includes("FUNDACION")
           ? {}
           : { id: currentUser.schoolId ?? "__no_school__" };
 
@@ -287,17 +301,16 @@ export function createPrismaManagementProvider() {
     async createUser(payload, actorUser) {
       const prisma = getClient();
       const roles = normalizeRoles(payload.roles);
+      assertCanManageUser(actorUser, roles);
       const name = normalizeName(payload.name);
       const email = normalizeEmail(payload.email);
       const status = normalizeStatus(payload.status);
       const schoolId = normalizeSchoolId(roles, payload.schoolId);
-      const password = String(payload.password ?? "");
-
-      if (password.trim().length < 4) {
-        throw new Error("La contraseña inicial debe tener al menos 4 caracteres.");
-      }
+      const password = assertNewPassword(payload.password);
 
       return prisma.$transaction(async (tx) => {
+        const currentActor = await lockUserManagement(tx, actorUser);
+        assertCanManageUser(currentActor, roles);
         await requireExistingSchool(tx, schoolId);
 
         const user = await tx.user.create({
@@ -326,12 +339,15 @@ export function createPrismaManagementProvider() {
     async updateUser(userId, payload, actorUser) {
       const prisma = getClient();
       const roles = normalizeRoles(payload.roles);
+      assertCanManageUser(actorUser, roles);
       const name = normalizeName(payload.name);
       const email = normalizeEmail(payload.email);
       const status = normalizeStatus(payload.status);
       const schoolId = normalizeSchoolId(roles, payload.schoolId);
 
       return prisma.$transaction(async (tx) => {
+        const currentActor = await lockUserManagement(tx, actorUser);
+        assertCanManageUser(currentActor, roles);
         await requireExistingSchool(tx, schoolId);
 
         const existing = await tx.user.findUnique({
@@ -345,15 +361,25 @@ export function createPrismaManagementProvider() {
           throw new Error("No se encontro el usuario a actualizar.");
         }
 
+        const existingRoles = existing.roles.map((role) => role.role);
+        assertCanManageUser(currentActor, existingRoles);
         const editingSelf = existing.email === actorUser.email;
-        const removesAdmin = existing.roles.some((role) => role.role === "ADMIN") && !roles.includes("ADMIN");
-        const disablesUser = status === "DISABLED";
+        const removesPlatformAdmin = existingRoles.includes("PLATFORM_ADMIN") && !roles.includes("PLATFORM_ADMIN");
+        const removesAdmin = existingRoles.includes("ADMIN") && !isAdmin({ roles });
+        const disablesUser = status !== "ACTIVE";
 
-        if (editingSelf && (removesAdmin || disablesUser)) {
-          throw new Error("No puedes desactivar tu propio usuario ni quitarte el rol Admin.");
+        if (editingSelf && (removesAdmin || removesPlatformAdmin || disablesUser)) {
+          throw new Error("No puedes desactivar tu propio usuario ni quitarte tu perfil de administración.");
         }
 
-        if (existing.roles.some((role) => role.role === "ADMIN") && (removesAdmin || status !== "ACTIVE")) {
+        if (existingRoles.includes("PLATFORM_ADMIN") && (removesPlatformAdmin || disablesUser)) {
+          const otherPlatformAdmins = await countOtherActiveAdmins(tx, userId, ["PLATFORM_ADMIN"]);
+          if (otherPlatformAdmins === 0) {
+            throw new Error("Debe existir al menos un administrador de plataforma activo.");
+          }
+        }
+
+        if (existingRoles.includes("ADMIN") && (removesAdmin || disablesUser)) {
           const otherActiveAdmins = await countOtherActiveAdmins(tx, userId);
           if (otherActiveAdmins === 0) {
             throw new Error("Debe existir al menos un usuario Admin activo.");
@@ -372,7 +398,7 @@ export function createPrismaManagementProvider() {
 
         await persistUserRoles(tx, userId, roles);
 
-        if (status === "DISABLED") {
+        if (status !== "ACTIVE") {
           await tx.userSession.updateMany({
             where: {
               userId,
@@ -402,22 +428,20 @@ export function createPrismaManagementProvider() {
     },
     async resetUserPassword(userId, password, actorUser) {
       const prisma = getClient();
-      const normalizedPassword = String(password ?? "");
-
-      if (normalizedPassword.trim().length < 4) {
-        throw new Error("La nueva contraseña debe tener al menos 4 caracteres.");
-      }
+      const normalizedPassword = assertNewPassword(password);
 
       await prisma.$transaction(async (tx) => {
+        const currentActor = await lockUserManagement(tx, actorUser);
         const existing = await tx.user.findUnique({
           where: { id: userId },
-          select: { id: true, email: true },
+          include: { roles: true },
         });
 
         if (!existing) {
           throw new Error("No se encontro el usuario para resetear contraseña.");
         }
 
+        assertCanManageUser(currentActor, existing.roles.map((role) => role.role));
         await tx.user.update({
           where: { id: userId },
           data: {

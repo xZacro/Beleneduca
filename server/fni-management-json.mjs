@@ -5,6 +5,7 @@ import { DEMO_AUTH_USERS } from "./fni-demo-users.mjs";
 import { listJsonAuditEvents } from "./fni-audit-json.mjs";
 import { resolveApiDataDir } from "./fni-data-dir.mjs";
 import { DEFAULT_CYCLES, DEMO_SCHOOLS } from "./fni-domain.mjs";
+import { isAdmin } from "./fni-roles.mjs";
 
 const dataDir = resolveApiDataDir();
 const sessionsPath = path.join(dataDir, "sessions.json");
@@ -123,7 +124,7 @@ export function createJsonManagementProvider() {
     },
     async close() {},
     async listSchools(currentUser) {
-      if (currentUser.roles.includes("ADMIN") || currentUser.roles.includes("FUNDACION")) {
+      if (isAdmin(currentUser) || currentUser.roles.includes("FUNDACION")) {
         return DEMO_SCHOOLS.map(mapSchool);
       }
 

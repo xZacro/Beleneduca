@@ -14,14 +14,11 @@ import {
   pruneHiddenAnswers,
   statusFromPct,
 } from "../../../shared/fni/logic";
-import {
-  deleteIndicatorDocument,
-  getUploadedPdfHref,
-  openUploadedPdf,
-  uploadIndicatorDocument,
-} from "../../../shared/fni/documentClient";
-import { defaultIndicatorResponse, type IndicatorResponse } from "../../../shared/fni/types";
+import IndicatorEvidence from "../../../shared/fni/IndicatorEvidence";
+import AreaIcon from "../../../shared/fni/AreaIcon";
+import { defaultIndicatorResponse, getIndicatorFiles, type IndicatorResponse, type SchoolCycleRef, type UploadedPdf } from "../../../shared/fni/types";
 import { useFniWorkspace } from "../../../shared/fni/useFniWorkspace";
+import { getDocumentRequirement, type DocumentRequirement } from "../../../shared/fni/types";
 import { useCycleOptions } from "../../../shared/useCycleOptions";
 import { useFoundationSchoolDisplayName } from "../../../shared/useSchoolDirectory";
 
@@ -77,25 +74,28 @@ function StatusBadge({ pct }: { pct: number | null }) {
 }
 
 function YesNoNAControl({
+  label,
   value,
   disabled,
   onChange,
 }: {
+  label: string;
   value: YesNoNA | undefined;
   disabled?: boolean;
   onChange: (value: YesNoNA | undefined) => void;
 }) {
-  const buttonBase = "min-w-[3.25rem] px-3 py-1.5 rounded-lg text-sm border transition text-center";
+  const buttonBase = "min-h-11 min-w-[3.25rem] px-3 py-1.5 rounded-lg text-sm border transition text-center";
 
   const activeClassFor = (option: YesNoNA) => {
-    if (option === "SI") return "border-emerald-600 bg-emerald-600 text-white";
-    if (option === "NO") return "border-rose-600 bg-rose-600 text-white";
-    return "border-amber-500 bg-amber-500 text-white";
+    if (option === "SI") return "border-emerald-700 bg-emerald-700 text-white";
+    if (option === "NO") return "border-rose-700 bg-rose-700 text-white";
+    return "border-amber-700 bg-amber-700 text-white";
   };
 
   const renderOption = (option: YesNoNA, label: string) => (
     <button
       type="button"
+      aria-pressed={value === option}
       disabled={disabled}
       onClick={() => onChange(value === option ? undefined : option)}
       className={`${buttonBase} ${
@@ -109,21 +109,23 @@ function YesNoNAControl({
   );
 
   return (
-    <div className="flex flex-wrap gap-2 md:justify-end">
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2 md:justify-end">
       {renderOption("SI", "Sí")}
       {renderOption("NO", "No")}
-      {renderOption("NA", "N/A")}
+      {renderOption("NA", "No aplica")}
     </div>
   );
 }
 
 function NumberControl({
+  label,
   value,
   disabled,
   onChange,
   min,
   max,
 }: {
+  label: string;
   value: number | undefined;
   disabled?: boolean;
   onChange: (value: number | undefined) => void;
@@ -132,6 +134,7 @@ function NumberControl({
 }) {
   return (
     <input
+      aria-label={label}
       type="number"
       value={value ?? ""}
       min={min}
@@ -160,7 +163,9 @@ function IndicatorCard({
   highlighted,
   disabled,
   canManageEvidence,
-  onUpdateEvidence,
+  schoolRef,
+  onEvidenceChange,
+  onRequirementChange,
   onUpdate,
 }: {
   indicator: IndicatorSchema;
@@ -168,7 +173,9 @@ function IndicatorCard({
   highlighted: boolean;
   disabled: boolean;
   canManageEvidence: boolean;
-  onUpdateEvidence: (indicator: IndicatorSchema, response: IndicatorResponse, nextFile: File | null) => Promise<void>;
+  schoolRef: SchoolCycleRef;
+  onEvidenceChange: (files: UploadedPdf[]) => void;
+  onRequirementChange: (value: DocumentRequirement) => void;
   onUpdate: (next: IndicatorResponse) => void;
 }) {
   const pct = calcIndicatorPct(indicator, response);
@@ -227,6 +234,7 @@ function IndicatorCard({
 
             {question.kind === "yesno" ? (
               <YesNoNAControl
+                label={question.label}
                 value={
                   typeof response.answers[question.key] === "number"
                     ? undefined
@@ -237,6 +245,7 @@ function IndicatorCard({
               />
             ) : (
               <NumberControl
+                label={question.label}
                 value={
                   typeof response.answers[question.key] === "number"
                     ? (response.answers[question.key] as number)
@@ -255,10 +264,10 @@ function IndicatorCard({
           <>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
             <div className="md:col-span-5">
-              <label className="block text-xs font-medium text-slate-600">
+              <label htmlFor={`schoolformpage-${indicator.id}-field-1`} className="block text-sm font-medium text-slate-600">
                 Documento (referencia)
               </label>
-              <input
+              <input id={`schoolformpage-${indicator.id}-field-1`}
                 disabled={disabled}
                 value={response.documentRef}
                 onChange={(event) =>
@@ -276,8 +285,8 @@ function IndicatorCard({
             </div>
 
             <div className="md:col-span-7">
-              <label className="block text-xs font-medium text-slate-600">Comentarios</label>
-              <input
+              <label htmlFor={`schoolformpage-${indicator.id}-field-2`} className="block text-sm font-medium text-slate-600">Comentarios</label>
+              <input id={`schoolformpage-${indicator.id}-field-2`}
                 disabled={disabled}
                 value={response.comments}
                 onChange={(event) =>
@@ -295,62 +304,16 @@ function IndicatorCard({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              PDF de soporte
-            </div>
-
-            {getUploadedPdfHref(response.file) ? (
-              <div className="mt-2 space-y-2">
-                <div className="break-words text-sm font-medium text-slate-800">
-                  {response.file?.name ?? "Documento adjunto"}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {response.file && (
-                    <button
-                      type="button"
-                      onClick={() => openUploadedPdf(response.file)}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
-                    >
-                      Ver PDF
-                    </button>
-                  )}
-
-                  {canManageEvidence && response.file?.id && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await onUpdateEvidence(indicator, response, null);
-                      }}
-                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 hover:bg-rose-100"
-                    >
-                      Quitar PDF
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="mt-2 text-sm text-slate-500">Sin PDF adjunto.</div>
-            )}
-
-            {canManageEvidence && (
-              <div className="mt-3 space-y-2">
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  className="block w-full text-sm"
-                  onChange={async (event) => {
-                    const file = event.target.files?.[0] ?? null;
-                    await onUpdateEvidence(indicator, response, file);
-                    event.currentTarget.value = "";
-                  }}
-                />
-                <p className="text-xs text-slate-500">
-                  Fundación y administración pueden adjuntar o reemplazar el respaldo PDF de este indicador.
-                </p>
-              </div>
-            )}
-          </div>
+          <IndicatorEvidence
+            refContext={schoolRef}
+            indicatorId={indicator.id}
+            indicatorLabel={indicator.name}
+            files={getIndicatorFiles(response)}
+            canEdit={canManageEvidence}
+            onChange={onEvidenceChange}
+            documentRequirement={getDocumentRequirement(response)}
+            onRequirementChange={onRequirementChange}
+          />
           </>
         )}
       </div>
@@ -386,7 +349,7 @@ function SchoolFormWorkspace({
   const { schoolLabel } = useFoundationSchoolDisplayName(schoolId, cycleId);
   const resolvedSchoolLabel = schoolLabelParam?.trim() || schoolLabel;
   const { cycles, loading: cyclesLoading } = useCycleOptions(cycleId);
-  const { workspace, loading, error, setResponses } = useFniWorkspace({
+  const { workspace, loading, error, setResponses, setEvidence, setDocumentRequirement } = useFniWorkspace({
     schoolId,
     cycleId,
   });
@@ -398,7 +361,7 @@ function SchoolFormWorkspace({
     () => cycles.find((cycle) => cycle.id === cycleId) ?? null,
     [cycleId, cycles]
   );
-  const cycleLocked = selectedCycle?.isClosed ?? false;
+  const cycleLocked = Boolean(selectedCycle?.isClosed || selectedCycle?.status === "ARCHIVED");
   const canManageEvidence = !cycleLocked;
   const activeArea: AreaSchema | undefined =
     AREAS_SCHEMA.find((area) => area.id === activeAreaId) ?? AREAS_SCHEMA[0];
@@ -411,46 +374,6 @@ function SchoolFormWorkspace({
     ],
     []
   );
-
-  const updateEvidence = async (
-    indicator: IndicatorSchema,
-    response: IndicatorResponse,
-    nextFile: File | null
-  ) => {
-    if (!canManageEvidence) return;
-
-    if (nextFile === null) {
-      if (!response.file?.id) return;
-
-      await deleteIndicatorDocument(response.file.id);
-      void setResponses((current) => ({
-        ...current,
-        [indicator.id]: {
-          ...response,
-          file: null,
-          updatedAt: new Date().toISOString(),
-        },
-      }));
-      return;
-    }
-
-    const uploadMoment = new Date().toISOString();
-    const uploadedFile = await uploadIndicatorDocument(
-      { schoolId, cycleId },
-      indicator.id,
-      nextFile,
-      response.file
-    );
-
-    void setResponses((current) => ({
-      ...current,
-      [indicator.id]: {
-        ...response,
-        file: uploadedFile,
-        updatedAt: uploadMoment,
-      },
-    }));
-  };
 
   const updateParams = (updater: (next: URLSearchParams) => void) => {
     const next = new URLSearchParams(searchParams);
@@ -515,7 +438,7 @@ function SchoolFormWorkspace({
     for (const indicator of activeArea.indicators) {
       const response = responses[indicator.id] ?? defaultIndicatorResponse();
       const status = statusFromPct(calcIndicatorPct(indicator, response));
-      if (response.file) conPdf++;
+      if (getIndicatorFiles(response).length) conPdf++;
 
       if (status === "completo") completos++;
       else if (status === "incompleto") incompletos++;
@@ -594,9 +517,11 @@ function SchoolFormWorkspace({
                     key={area.id}
                     type="button"
                     onClick={() => setArea(area.id)}
-                    className={`fni-menu-item ${activeAreaId === area.id ? "fni-menu-item-active" : ""}`}
+                    aria-pressed={activeAreaId === area.id}
+                    className={`fni-menu-item flex min-h-11 items-center gap-2.5 ${activeAreaId === area.id ? "fni-menu-item-active" : ""}`}
                   >
-                    {area.name}
+                    <AreaIcon areaId={area.id} />
+                    <span className="min-w-0">{area.name}</span>
                   </button>
                 ))}
               </div>
@@ -633,14 +558,17 @@ function SchoolFormWorkspace({
             <div className="fni-data-panel p-4">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
-                  <div className="text-sm font-semibold text-slate-900">{activeArea?.name}</div>
+                  <h2 className="flex items-center gap-2.5 text-lg font-semibold text-slate-900">
+                    <AreaIcon areaId={activeArea?.id} className="h-5 w-5" />
+                    <span>{activeArea?.name}</span>
+                  </h2>
                   <p className="mt-1 text-sm text-slate-600">
                     Indicadores disponibles para este ciclo y esta área.
                   </p>
                 </div>
 
                 <div className="w-full md:w-80">
-                  <input
+                  <input aria-label="Buscar indicador"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Buscar indicador..."
@@ -657,7 +585,7 @@ function SchoolFormWorkspace({
             )}
 
             {error && (
-              <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+              <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
                 {error}
               </div>
             )}
@@ -680,7 +608,9 @@ function SchoolFormWorkspace({
                   highlighted={indicator.id === highlightedIndicatorId}
                   disabled={cycleLocked}
                   canManageEvidence={canManageEvidence}
-                  onUpdateEvidence={updateEvidence}
+                  schoolRef={{ schoolId, cycleId }}
+                  onEvidenceChange={(files) => setEvidence(indicator.id, files)}
+                  onRequirementChange={(value) => setDocumentRequirement(indicator.id, value)}
                   onUpdate={(next) => {
                     if (cycleLocked) return;
 
@@ -718,14 +648,14 @@ function SchoolFormWorkspace({
           </div>
 
           <div className="mt-4 fni-data-table-shell">
-            <div className="fni-data-table-scroll">
+            <div role="region" aria-label="Tabla: SchoolFormPage" tabIndex={0} className="fni-data-table-scroll">
               <table className="fni-data-table">
                 <thead className="bg-slate-50 text-slate-600">
                   <tr>
-                    <th className="px-4 py-3 text-left font-semibold">Indicador</th>
-                    <th className="px-4 py-3 text-left font-semibold">Área</th>
-                    <th className="px-4 py-3 text-left font-semibold">Estado</th>
-                    <th className="px-4 py-3 text-left font-semibold">Fuente</th>
+                    <th scope="col" className="px-4 py-3 text-left font-semibold">Indicador</th>
+                    <th scope="col" className="px-4 py-3 text-left font-semibold">Área</th>
+                    <th scope="col" className="px-4 py-3 text-left font-semibold">Estado</th>
+                    <th scope="col" className="px-4 py-3 text-left font-semibold">Fuente</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">

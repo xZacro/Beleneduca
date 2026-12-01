@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { access, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { resolveApiDataDir } from "./fni-data-dir.mjs";
 
 const dataDir = resolveApiDataDir();
 const documentsDir = path.join(dataDir, "documents");
+const managedDocumentsDir = path.join(documentsDir, "evidence");
 const metadataPath = path.join(dataDir, "documents.json");
 
 const MAX_UPLOAD_BYTES = 10_000_000;
@@ -32,31 +33,29 @@ async function ensureDocumentStore() {
 
   try {
     await access(metadataPath);
-  } catch {
-    await writeFile(metadataPath, `${JSON.stringify(defaultDocumentsDb(), null, 2)}\n`, "utf8");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    try {
+      await writeFile(metadataPath, `${JSON.stringify(defaultDocumentsDb(), null, 2)}\n`, { encoding: "utf8", flag: "wx" });
+    } catch (writeError) {
+      if (writeError.code !== "EEXIST") throw writeError;
+    }
   }
 }
 
 async function readDocumentsDb() {
   await ensureDocumentStore();
-
-  try {
-    const raw = await readFile(metadataPath, "utf8");
-    const parsed = JSON.parse(raw);
-    return {
-      documents: isRecord(parsed.documents) ? parsed.documents : {},
-    };
-  } catch {
-    return defaultDocumentsDb();
-  }
+  const parsed = JSON.parse(await readFile(metadataPath, "utf8"));
+  return { documents: isRecord(parsed.documents) ? parsed.documents : {} };
 }
 
 function updateDocumentsDb(mutator) {
   const nextWrite = writeQueue.then(async () => {
     const db = await readDocumentsDb();
     const result = await mutator(db);
-    await mkdir(dataDir, { recursive: true });
-    await writeFile(metadataPath, `${JSON.stringify(db, null, 2)}\n`, "utf8");
+    const pendingPath = `${metadataPath}.tmp`;
+    await writeFile(pendingPath, `${JSON.stringify(db, null, 2)}\n`, "utf8");
+    await rename(pendingPath, metadataPath);
     return result;
   });
 
@@ -64,110 +63,164 @@ function updateDocumentsDb(mutator) {
   return nextWrite;
 }
 
-async function readRawBody(request, maxBytes = MAX_UPLOAD_BYTES + 1024 * 1024) {
-  const chunks = [];
-  let size = 0;
-
-  for await (const chunk of request) {
-    const bufferChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    size += bufferChunk.length;
-
-    if (size > maxBytes) {
-      throw new Error("El cuerpo de la solicitud supera el limite permitido.");
-    }
-
-    chunks.push(bufferChunk);
+export class DocumentError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
   }
-
-  return Buffer.concat(chunks);
 }
 
-async function parseMultipartForm(request) {
+export async function readPdfUpload(request) {
   const contentType = request.headers["content-type"] ?? "";
-  const boundaryMatch = String(contentType).match(/boundary=(?:"([^"]+)"|([^;]+))/i);
-  const boundary = boundaryMatch?.[1] ?? boundaryMatch?.[2];
-
-  if (!boundary) {
-    throw new Error("No se pudo resolver el boundary del formulario multipart.");
+  if (!/^multipart\/form-data\s*;/i.test(contentType)) {
+    throw new DocumentError(400, "Se esperaba un formulario con un archivo PDF.");
   }
 
-  const rawBody = await readRawBody(request);
-  const boundaryBuffer = Buffer.from(`--${boundary}`);
-  const headerSeparator = Buffer.from("\r\n\r\n");
-  let offset = rawBody.indexOf(boundaryBuffer);
-  const files = [];
-  const fields = {};
+  const maxBodyBytes = MAX_UPLOAD_BYTES + 1024 * 1024;
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size <= maxBodyBytes) chunks.push(buffer);
+  }
+  if (size > maxBodyBytes) throw new DocumentError(413, "El PDF supera el límite de 10 MB.");
 
-  while (offset >= 0) {
-    offset += boundaryBuffer.length;
-
-    if (rawBody[offset] === 45 && rawBody[offset + 1] === 45) {
-      break;
-    }
-
-    if (rawBody[offset] === 13 && rawBody[offset + 1] === 10) {
-      offset += 2;
-    }
-
-    const headerEnd = rawBody.indexOf(headerSeparator, offset);
-    if (headerEnd < 0) break;
-
-    const headerLines = rawBody
-      .slice(offset, headerEnd)
-      .toString("utf8")
-      .split("\r\n")
-      .filter(Boolean);
-
-    const headers = Object.fromEntries(
-      headerLines.map((line) => {
-        const separatorIndex = line.indexOf(":");
-        const key = line.slice(0, separatorIndex).trim().toLowerCase();
-        const value = line.slice(separatorIndex + 1).trim();
-        return [key, value];
-      })
-    );
-
-    const disposition = headers["content-disposition"] ?? "";
-    const dispositionMatch = disposition.match(
-      /form-data;\s*name="([^"]+)"(?:;\s*filename="([^"]*)")?/i
-    );
-
-    if (!dispositionMatch) {
-      throw new Error("No se pudo interpretar una parte del formulario multipart.");
-    }
-
-    const fieldName = dispositionMatch[1];
-    const fileName = dispositionMatch[2] ?? null;
-    const partStart = headerEnd + headerSeparator.length;
-    const nextBoundary = rawBody.indexOf(boundaryBuffer, partStart);
-    if (nextBoundary < 0) break;
-
-    const partEnd =
-      rawBody[nextBoundary - 2] === 13 && rawBody[nextBoundary - 1] === 10
-        ? nextBoundary - 2
-        : nextBoundary;
-
-    const valueBuffer = rawBody.slice(partStart, partEnd);
-
-    if (fileName != null) {
-      files.push({
-        fieldName,
-        fileName,
-        contentType: headers["content-type"] ?? "application/octet-stream",
-        data: valueBuffer,
-      });
-    } else {
-      fields[fieldName] = valueBuffer.toString("utf8");
-    }
-
-    offset = nextBoundary;
+  let form;
+  try {
+    form = await new Response(Buffer.concat(chunks), {
+      headers: { "Content-Type": contentType },
+    }).formData();
+  } catch {
+    throw new DocumentError(400, "No se pudo leer el formulario del archivo PDF.");
   }
 
-  return { files, fields };
+  const [file, ...extraFiles] = form.getAll("file");
+  if (!file || typeof file === "string" || extraFiles.length) {
+    throw new DocumentError(400, "Selecciona un archivo PDF por carga.");
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new DocumentError(413, "El PDF supera el límite de 10 MB.");
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  if (!/^%PDF-\d\.\d$/.test(buffer.subarray(0, 8).toString("latin1"))) {
+    throw new DocumentError(400, "Solo se permiten archivos PDF.");
+  }
+
+  const originalName = form.get("fileName");
+  const filename = typeof originalName === "string" && originalName ? originalName : file.name;
+  const name = path.posix.basename(filename.replaceAll("\\", "/")).replace(/\p{Cc}/gu, "") || "document.pdf";
+  return { name, sizeBytes: file.size, buffer, form };
+}
+
+export async function writeManagedPdf(id, buffer) {
+  await mkdir(managedDocumentsDir, { recursive: true });
+  const filename = managedPdfPath(id);
+  const pending = filename + ".part";
+  try {
+    await writeFile(pending, buffer, { flag: "wx" });
+    await rename(pending, filename);
+  } catch (error) {
+    await unlink(pending).catch(() => {});
+    throw error;
+  }
+}
+
+export async function readManagedPdf(id) {
+  try {
+    return await readFile(managedPdfPath(id));
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+export async function deleteManagedPdf(id) {
+  try {
+    await unlink(managedPdfPath(id));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+}
+
+function managedPdfPath(id) {
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error("Identificador inválido para el archivo PDF.");
+  }
+  return path.join(managedDocumentsDir, id + ".pdf");
+}
+
+export async function readEvidencePdf(evidence, ref) {
+  const { permanentDocumentId, legacyStorageKey } = evidence;
+  if (legacyStorageKey != null) {
+    const inline = legacyStorageKey.match(/^data:application\/pdf(?:;charset=[^;,]+)?;base64,(.+)$/i);
+    if (inline) return Buffer.from(inline[1], "base64");
+    const legacyId = getLegacyDocumentId(legacyStorageKey);
+    if (!legacyId) return null;
+    const file = await readDocument(legacyId);
+    if (!file || file.meta.schoolId !== ref.schoolId || file.meta.cycleId !== ref.cycleId ||
+        file.meta.indicatorId !== evidence.indicatorId) return null;
+    return file.buffer;
+  }
+  return readManagedPdf(permanentDocumentId ?? evidence.id);
+}
+
+export function getLegacyDocumentId(storageKey) {
+  if (typeof storageKey !== "string") return null;
+  if (storageKey.startsWith("doc:")) return storageKey.slice(4).trim() || null;
+  const match = storageKey.match(/^\/api\/fni\/documents\/([^/]+)\/download(?:$|[?#])/);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
 }
 
 export function buildDocumentDownloadUrl(documentId) {
   return `/api/fni/documents/${encodeURIComponent(documentId)}/download`;
+}
+
+export function serializeEvidence(row) {
+  const legacyKey = row.legacyStorageKey ?? "";
+  const legacyUrl = /^(https?:\/\/|\/(?![\/\\]))/i.test(legacyKey) ? legacyKey : null;
+  const managed = row.legacyStorageKey == null || /^data:application\/pdf(?:;charset=[^;,]+)?;base64,/i.test(legacyKey)
+    || getLegacyDocumentId(legacyKey);
+  return {
+    id: row.id,
+    name: row.name,
+    size: row.sizeBytes,
+    type: "application/pdf",
+    uploadedAt: new Date(row.uploadedAt).toISOString(),
+    source: row.permanentDocumentId ? "permanent" : "cycle",
+    permanentDocumentId: row.permanentDocumentId ?? null,
+    downloadUrl: managed ? buildDocumentDownloadUrl(row.id) : legacyUrl,
+  };
+}
+
+export function serializePermanentDocument(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    size: row.sizeBytes,
+    type: "application/pdf",
+    uploadedAt: new Date(row.uploadedAt).toISOString(),
+    category: row.category,
+    supersedesId: row.supersedesId ?? null,
+    isCurrent: !row.successor,
+    downloadUrl: `/api/fni/permanent-documents/${encodeURIComponent(row.id)}/download`,
+  };
+}
+
+export function assertEvidenceEditable({ cycle, submissionStatus, schoolUser }) {
+  if (!cycle) throw new DocumentError(404, "No se encontró el ciclo.");
+  if (cycle.closedAt || cycle.status === "CLOSED" || cycle.status === "ARCHIVED") {
+    throw new DocumentError(409, "Este ciclo está cerrado y no admite cambios en sus evidencias.");
+  }
+  if (schoolUser && !["borrador", "devuelto", "BORRADOR", "DEVUELTO"].includes(submissionStatus)) {
+    throw new DocumentError(409, "El formulario debe estar en borrador o devuelto para cambiar sus evidencias.");
+  }
 }
 
 function serializeDocument(meta) {
@@ -249,96 +302,35 @@ export async function checkDocumentStoreReadiness() {
 
 export async function getDocumentMeta(documentId) {
   const db = await readDocumentsDb();
+  if (!Object.hasOwn(db.documents, documentId)) return null;
   const meta = db.documents[documentId];
   return isRecord(meta) ? meta : null;
 }
 
-export async function uploadDocumentFromRequest(request, payload) {
-  const multipartPayload = await parseMultipartForm(request);
-  const filePart =
-    multipartPayload.files.find((candidate) => candidate.fieldName === "file") ??
-    multipartPayload.files[0];
-
-  if (!filePart) {
-    throw new Error("No se encontro el archivo PDF en la solicitud.");
-  }
-
-  const originalName = multipartPayload.fields.fileName || filePart.fileName;
-  const fileName = path.posix.basename(originalName.replaceAll("\\", "/"))
-    .replace(/\p{Cc}/gu, "") || "document.pdf";
-  const isPdf =
-    filePart.contentType === "application/pdf" || filePart.fileName.toLowerCase().endsWith(".pdf");
-
-  if (!isPdf) {
-    throw new Error("Solo se permiten archivos PDF.");
-  }
-
-  if (filePart.data.length > MAX_UPLOAD_BYTES) {
-    throw new Error("El PDF supera el limite local de 10 MB.");
-  }
-
-  const replaceDocumentId =
-    typeof multipartPayload.fields.replaceDocumentId === "string" &&
-    multipartPayload.fields.replaceDocumentId.trim()
-      ? multipartPayload.fields.replaceDocumentId.trim()
-      : null;
-
-  if (replaceDocumentId) {
-    await deleteDocument(replaceDocumentId);
-  }
-
-  const documentId = randomUUID();
-  const storageFileName = documentId + ".pdf";
-  const storagePath = path.join(documentsDir, storageFileName);
-  const uploadedAt = new Date().toISOString();
-
-  await writeFile(storagePath, filePart.data);
-
-  const documentMeta = {
-    id: documentId,
-    schoolId: payload.schoolId,
-    cycleId: payload.cycleId,
-    indicatorId: payload.indicatorId,
-    name: fileName,
-    type: "application/pdf",
-    size: filePart.data.length,
-    storageFileName,
-    uploadedAt,
-    uploadedByEmail: payload.uploadedByEmail ?? null,
-  };
-
-  await updateDocumentsDb((db) => {
-    db.documents[documentId] = documentMeta;
-  });
-
-  return serializeDocument(documentMeta);
-}
-
-export async function deleteDocument(documentId) {
-  const documentMeta = await getDocumentMeta(documentId);
-  if (!documentMeta) return null;
-
-  await updateDocumentsDb((db) => {
+export async function removeLegacyDocument(documentId) {
+  const document = await updateDocumentsDb((db) => {
+    if (!Object.hasOwn(db.documents, documentId)) return null;
+    const entry = db.documents[documentId];
     delete db.documents[documentId];
+    return entry;
   });
-
+  if (!document) return;
   try {
-    await unlink(path.join(documentsDir, documentMeta.storageFileName));
-  } catch {
-    // Ignore missing files in local development.
+    await unlink(path.join(documentsDir, path.basename(document.storageFileName)));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
   }
-
-  return documentMeta;
 }
 
 export async function readDocument(documentId) {
   const documentMeta = await getDocumentMeta(documentId);
   if (!documentMeta) return null;
 
-  const buffer = await readFile(path.join(documentsDir, documentMeta.storageFileName));
-
-  return {
-    meta: documentMeta,
-    buffer,
-  };
+  try {
+    const buffer = await readFile(path.join(documentsDir, path.basename(documentMeta.storageFileName)));
+    return { meta: documentMeta, buffer };
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
 }

@@ -1,5 +1,6 @@
 import { Suspense, lazy, type ReactNode } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
+import AppRouteError from "./AppRouteError";
 
 const AppLayout = lazy(() => import("./layout/AppLayout"));
 const Login = lazy(() => import("../pages/Login"));
@@ -15,8 +16,10 @@ const AdminDashboard = lazy(() => import("../pages/admin/Dashboard"));
 const AdminUsers = lazy(() => import("../pages/admin/Users"));
 const AdminSessions = lazy(() => import("../pages/admin/Sessions"));
 const AdminAudit = lazy(() => import("../pages/admin/Audit"));
+const PlatformDashboard = lazy(() => import("../pages/platform/Dashboard"));
 
 const FoundationSchools = lazy(() => import("../pages/foundation/Schools"));
+const FoundationDocuments = lazy(() => import("../pages/foundation/Documents"));
 
 const SchoolFormPage = lazy(() => import("../pages/foundation/schools/SchoolFormPage"));
 const FoundationSchoolDocumentsPage = lazy(
@@ -51,6 +54,7 @@ function withRouteSuspense(element: ReactNode) {
 export const router = createBrowserRouter([
   {
     path: ROUTES.login,
+    errorElement: <AppRouteError />,
     element: (
       <LoginRedirect>
         {withRouteSuspense(<Login />)}
@@ -60,6 +64,7 @@ export const router = createBrowserRouter([
 
   {
     path: ROUTES.root,
+    errorElement: <AppRouteError />,
     element: (
       <RequireAuth>
         {withRouteSuspense(<AppLayout />)}
@@ -67,6 +72,15 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <HomeRedirect /> },
+
+      {
+        path: rel(ROUTE_META["platform.root"].path),
+        element: (
+          <RequireRoles roles={ROUTE_META["platform.root"].roles}>
+            {withRouteSuspense(<PlatformDashboard />)}
+          </RequireRoles>
+        ),
+      },
 
       {
         path: rel(ROUTE_META["account.security"].path),
@@ -91,6 +105,15 @@ export const router = createBrowserRouter([
         element: (
           <RequireRoles roles={ROUTE_META["foundation.schools"].roles}>
             {withRouteSuspense(<FoundationSchools />)}
+          </RequireRoles>
+        ),
+      },
+
+      {
+        path: rel(ROUTE_META["foundation.documents"].path),
+        element: (
+          <RequireRoles roles={ROUTE_META["foundation.documents"].roles}>
+            {withRouteSuspense(<FoundationDocuments />)}
           </RequireRoles>
         ),
       },

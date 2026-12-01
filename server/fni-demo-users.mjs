@@ -36,7 +36,7 @@ const ADMIN_USERS = [
   {
     email: PRIMARY_ADMIN_EMAIL,
     name: "Emanuel Bravo",
-    roles: ["ADMIN"],
+    roles: ["PLATFORM_ADMIN"],
     schoolId: null,
     password: "demo",
   },

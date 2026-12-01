@@ -1,0 +1,211 @@
+{
+  "source": "https://www.beleneduca.cl/",
+  "importedOn": "2026-11-23",
+  "presentation": "Original PNG files, unchanged. The SVG viewBox displays the school mark on the right, preserving its proportions.",
+  "schools": [
+    {
+      "code": "CACE",
+      "officialName": "Colegio Bicentenario Arzobispo Crescente Errázuriz",
+      "pageUrl": "https://www.beleneduca.cl/colegiocrescente/",
+      "sourceUrl": "https://www.beleneduca.cl/colegiocrescente/imagenes/logo.png",
+      "file": "src/assets/schools/cace.png",
+      "bytes": 103186,
+      "sha256": "84b5f5f548b457cc2615dca84425835b4a950c57d185b8d261d5c09833d46b30",
+      "width": 650,
+      "height": 324,
+      "viewBox": [
+        381,
+        28,
+        268,
+        268
+      ]
+    },
+    {
+      "code": "CRSH",
+      "officialName": "Colegio Bicentenario Cardenal Raúl Silva Henríquez",
+      "pageUrl": "https://www.beleneduca.cl/colegiocardenalsilva/",
+      "sourceUrl": "https://www.beleneduca.cl/colegiocardenalsilva/imagenes/logo.png",
+      "file": "src/assets/schools/crsh.png",
+      "bytes": 108755,
+      "sha256": "d3723b17671c63b532b1d97c5f7303a1f2d2e3c56ada9381a6f0efa14d3baf1e",
+      "width": 650,
+      "height": 324,
+      "viewBox": [
+        383,
+        29,
+        266,
+        266
+      ]
+    },
+    {
+      "code": "CCOC",
+      "officialName": "Colegio Bicentenario Cardenal Carlos Oviedo Cavada",
+      "pageUrl": "https://www.beleneduca.cl/colegiocardenaloviedo/",
+      "sourceUrl": "https://www.beleneduca.cl/colegiocardenaloviedo/imagenes/logo.png",
+      "file": "src/assets/schools/ccoc.png",
+      "bytes": 105803,
+      "sha256": "c2cef17f9e010b7693f5cfd31190355b8a6064d9e4eb8fef08711af7bff8a02f",
+      "width": 650,
+      "height": 324,
+      "viewBox": [
+        383,
+        29,
+        266,
+        267
+      ]
+    },
+    {
+      "code": "CJFF",
+      "officialName": "Colegio Bicentenario Cardenal Juan Francisco Fresno",
+      "pageUrl": "https://www.beleneduca.cl/colegiocardenalfresno/",
+      "sourceUrl": "https://www.beleneduca.cl/colegiocardenalfresno/imagenes/logo.png",
+      "file": "src/assets/schools/cjff.png",
+      "bytes": 133801,
+      "sha256": "c8800829a3e36b092560383269827f52711147251ead3c4afd6956676a46de76",
+      "width": 650,
+      "height": 324,
+      "viewBox": [
+        381,
+        28,
+        268,
+        268
+      ]
+    },
+    {
+      "code": "CJMC",
+      "officialName": "Colegio Cardenal José María Caro",
+      "pageUrl": "https://www.beleneduca.cl/colegiocardenalcaro/",
+      "sourceUrl": "https://www.beleneduca.cl/colegiocardenalcaro/imagenes/logo.png",
+      "file": "src/assets/schools/cjmc.png",
+      "bytes": 24519,
+      "sha256": "64f24dc3b4e3fa0088164cdb597b8538b8211cfe9e7e4cc6262450425bc41e9d",
+      "width": 300,
+      "height": 150,
+      "viewBox": [
+        177,
+        13,
+        122,
+        122
+      ]
+    },
+    {
+      "code": "CAMV",
+      "officialName": "Colegio Arzobispo Manuel Vicuña",
+      "pageUrl": "https://www.beleneduca.cl/colegiomanuelvicuna/",
+      "sourceUrl": "https://www.beleneduca.cl/colegiomanuelvicuna/imagenes/logo.png",
+      "file": "src/assets/schools/camv.png",
+      "bytes": 25695,
+      "sha256": "7df190066c29d53326d35aa09f2f1ee4033325dcf13abb5af0dc81c952d34638",
+      "width": 300,
+      "height": 150,
+      "viewBox": [
+        176,
+        22,
+        124,
+        111
+      ]
+    },
+    {
+      "code": "CJLU",
+      "officialName": "Colegio Bicentenario Juan Luís Undurraga Aninat",
+      "pageUrl": "https://www.beleneduca.cl/colegioundurraga/",
+      "sourceUrl": "https://www.beleneduca.cl/colegioundurraga/imagenes/logo.png",
+      "file": "src/assets/schools/cjlu.png",
+      "bytes": 97320,
+      "sha256": "bbd6ab8067c4b6d0f1c9f1fd46cde6774df25cf12c6680fc56c2159e2e2a21ab",
+      "width": 650,
+      "height": 324,
+      "viewBox": [
+        397,
+        15,
+        251,
+        298
+      ]
+    },
+    {
+      "code": "CSAH",
+      "officialName": "Colegio Bicentenario San Alberto Hurtado",
+      "pageUrl": "https://www.beleneduca.cl/colegiosanalbertohurtado/",
+      "sourceUrl": "https://www.beleneduca.cl/colegiosanalbertohurtado/imagenes/logo.png",
+      "file": "src/assets/schools/csah.png",
+      "bytes": 81755,
+      "sha256": "645c96f7eefdfed1bc7f403698b387d34c611743e34044e61f4f3d1dcb1e431c",
+      "width": 650,
+      "height": 324,
+      "viewBox": [
+        404,
+        9,
+        241,
+        306
+      ]
+    },
+    {
+      "code": "CLS",
+      "officialName": "Colegio Lorenzo Sazié",
+      "pageUrl": "https://www.beleneduca.cl/colegiolorenzosazie/",
+      "sourceUrl": "https://www.beleneduca.cl/colegiolorenzosazie/imagenes/logo.png",
+      "file": "src/assets/schools/cls.png",
+      "bytes": 27733,
+      "sha256": "e5b20c88481ced8e984533e56e67c82de603dbbb9e17fa3fd5129145f6dcb48a",
+      "width": 300,
+      "height": 150,
+      "viewBox": [
+        177,
+        13,
+        122,
+        122
+      ]
+    },
+    {
+      "code": "CSDM",
+      "officialName": "Colegio Bicentenario San Damián de Molokai",
+      "pageUrl": "https://www.beleneduca.cl/colegiosandamianmolokai/",
+      "sourceUrl": "https://www.beleneduca.cl/colegiosandamianmolokai/imagenes/logo.png",
+      "file": "src/assets/schools/csdm.png",
+      "bytes": 116245,
+      "sha256": "3df983ed268fb48d0027c925e85932c4a6d42b945827a13dd4000060a7061daa",
+      "width": 650,
+      "height": 324,
+      "viewBox": [
+        382,
+        28,
+        266,
+        268
+      ]
+    },
+    {
+      "code": "CSFA",
+      "officialName": "Colegio Bicentenario San Francisco De Asís De Belén",
+      "pageUrl": "https://www.beleneduca.cl/colegiosanfranciscoasis/",
+      "sourceUrl": "https://www.beleneduca.cl/colegiosanfranciscoasis/imagenes/logo.png",
+      "file": "src/assets/schools/csfa.png",
+      "bytes": 99252,
+      "sha256": "2bd2cd57c6e7f419d6f81c4af956f7ab13a571827e7ad94717995767295ed517",
+      "width": 650,
+      "height": 324,
+      "viewBox": [
+        381,
+        28,
+        268,
+        269
+      ]
+    },
+    {
+      "code": "CPD",
+      "officialName": "Colegio Padre Damián",
+      "pageUrl": "https://www.beleneduca.cl/colegiopadredamian/",
+      "sourceUrl": "https://www.beleneduca.cl/colegiopadredamian/imagenes/logo.png",
+      "file": "src/assets/schools/cpd.png",
+      "bytes": 31301,
+      "sha256": "56ac9e2509c79e1d0a583f7b9723ad9a195ae4579ed6b283fe0995d9488abcf3",
+      "width": 300,
+      "height": 150,
+      "viewBox": [
+        179,
+        14,
+        120,
+        120
+      ]
+    }
+  ]
+}

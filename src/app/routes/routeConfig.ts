@@ -7,6 +7,7 @@ export const ROUTES = {
   foundation: {
     dashboard: "/foundation/dashboard",
     schools: "/foundation/schools",
+    documents: "/foundation/documents",
 
     schoolForm: "/foundation/schools/:schoolId/form",
     schoolDocuments: "/foundation/schools/:schoolId/documents",
@@ -26,6 +27,10 @@ export const ROUTES = {
     security: "/account/security",
   },
 
+  platform: {
+    root: "/platform",
+  },
+
   admin: {
     root: "/admin",
     users: "/admin/users",
@@ -37,6 +42,7 @@ export const ROUTES = {
 export type RouteKey =
   | "foundation.dashboard"
   | "foundation.schools"
+  | "foundation.documents"
   | "foundation.schoolForm"
   | "foundation.schoolDocuments"
   | "foundation.schoolReview"
@@ -46,6 +52,7 @@ export type RouteKey =
   | "school.evaluation"
   | "school.documents"
   | "account.security"
+  | "platform.root"
   | "admin.root"
   | "admin.users"
   | "admin.sessions"
@@ -54,6 +61,7 @@ export type RouteKey =
 export const ROUTE_META: Record<RouteKey, { path: string; roles: Role[] }> = {
   "foundation.dashboard": { path: ROUTES.foundation.dashboard, roles: ["FUNDACION", "ADMIN"] },
   "foundation.schools": { path: ROUTES.foundation.schools, roles: ["FUNDACION", "ADMIN"] },
+  "foundation.documents": { path: ROUTES.foundation.documents, roles: ["FUNDACION", "ADMIN"] },
 
   "foundation.schoolForm": { path: ROUTES.foundation.schoolForm, roles: ["FUNDACION", "ADMIN"] },
   "foundation.schoolDocuments": { path: ROUTES.foundation.schoolDocuments, roles: ["FUNDACION", "ADMIN"] },
@@ -68,9 +76,10 @@ export const ROUTE_META: Record<RouteKey, { path: string; roles: Role[] }> = {
 
   "account.security": {
     path: ROUTES.account.security,
-    roles: ["ADMIN", "FUNDACION", "COLEGIO"],
+    roles: ["PLATFORM_ADMIN", "ADMIN", "FUNDACION", "COLEGIO"],
   },
 
+  "platform.root": { path: ROUTES.platform.root, roles: ["PLATFORM_ADMIN"] },
   "admin.root": { path: ROUTES.admin.root, roles: ["ADMIN"] },
   "admin.users": { path: ROUTES.admin.users, roles: ["ADMIN"] },
   "admin.sessions": { path: ROUTES.admin.sessions, roles: ["ADMIN"] },

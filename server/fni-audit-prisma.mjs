@@ -28,7 +28,7 @@ export function createPrismaAuditStore() {
         await prisma.$disconnect();
       }
     },
-    async recordEvent(type, actor, meta = null) {
+    async recordEvent(type, actor, meta = null, identity = null) {
       const client = getClient();
       const email =
         typeof actor?.email === "string" && actor.email.trim()
@@ -44,6 +44,7 @@ export function createPrismaAuditStore() {
 
       await client.auditEvent.create({
         data: {
+          ...(identity ? { id: identity.id, at: new Date(identity.at) } : {}),
           type,
           actorUserId: user?.id ?? null,
           actorName:

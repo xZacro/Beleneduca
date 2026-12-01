@@ -10,6 +10,7 @@ enum Role {
   FUNDACION
   COLEGIO
   ADMIN
+  PLATFORM_ADMIN
 }
 
 enum UserStatus {
@@ -116,6 +117,7 @@ model School {
   updatedAt    DateTime     @updatedAt @map("updated_at")
   users        User[]
   workspaces   FniWorkspace[]
+  permanentDocuments PermanentDocument[]
 
   @@map("schools")
 }
@@ -163,6 +165,8 @@ model Indicator {
   area              Area              @relation(fields: [areaId], references: [id], onDelete: Restrict)
   responses         IndicatorResponse[]
   reviews           IndicatorReview[]
+  evidences         IndicatorEvidence[]
+  documentRequirements IndicatorDocumentRequirement[]
 
   @@map("indicators")
   @@index([areaId, sortOrder])
@@ -185,10 +189,26 @@ model FniWorkspace {
   cycle            Cycle                 @relation(fields: [cycleId], references: [id], onDelete: Restrict)
   responses        IndicatorResponse[]
   reviews          IndicatorReview[]
+  evidences        IndicatorEvidence[]
+  documentRequirements IndicatorDocumentRequirement[]
 
   @@unique([schoolId, cycleId])
   @@map("fni_workspaces")
   @@index([cycleId, reviewStatus])
+}
+
+model IndicatorDocumentRequirement {
+  workspaceId   String       @map("workspace_id")
+  indicatorId   String       @map("indicator_id")
+  notApplicable Boolean      @default(false) @map("not_applicable")
+  reason        String       @default("")
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at")
+  updatedByName String       @map("updated_by_name")
+  workspace     FniWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  indicator     Indicator    @relation(fields: [indicatorId], references: [id], onDelete: Restrict)
+
+  @@id([workspaceId, indicatorId])
+  @@map("indicator_document_requirements")
 }
 
 model IndicatorResponse {
@@ -231,6 +251,55 @@ model IndicatorReview {
   @@index([status])
 }
 
+model PermanentDocument {
+  id              String              @id
+  schoolId        String              @map("school_id")
+  category        String
+  name            String
+  sizeBytes       Int                 @map("size_bytes")
+  uploadedAt      DateTime            @default(now()) @map("uploaded_at")
+  uploadKey       String?             @map("upload_key")
+  supersedesId    String?             @unique @map("supersedes_id")
+  deletedAt       DateTime?           @map("deleted_at")
+  restoreUntil    DateTime?           @map("restore_until")
+  deletedByName   String?             @map("deleted_by_name")
+  school          School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  supersedes      PermanentDocument?  @relation("PermanentDocumentVersions", fields: [supersedesId], references: [id], onDelete: Restrict)
+  successor       PermanentDocument?  @relation("PermanentDocumentVersions")
+  evidences       IndicatorEvidence[]
+
+  @@unique([schoolId, uploadKey])
+  @@index([schoolId, category, uploadedAt])
+  @@index([schoolId, deletedAt])
+  @@index([restoreUntil])
+  @@map("permanent_documents")
+}
+
+model IndicatorEvidence {
+  id                  String             @id
+  workspaceId         String             @map("workspace_id")
+  indicatorId         String             @map("indicator_id")
+  name                String
+  sizeBytes           Int                @map("size_bytes")
+  uploadedAt          DateTime           @default(now()) @map("uploaded_at")
+  uploadKey           String?            @map("upload_key")
+  legacyStorageKey    String?            @map("legacy_storage_key")
+  permanentDocumentId String?            @map("permanent_document_id")
+  deletedAt           DateTime?          @map("deleted_at")
+  restoreUntil        DateTime?          @map("restore_until")
+  deletedByName       String?            @map("deleted_by_name")
+  workspace           FniWorkspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  indicator           Indicator          @relation(fields: [indicatorId], references: [id], onDelete: Restrict)
+  permanentDocument   PermanentDocument? @relation(fields: [permanentDocumentId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, indicatorId, uploadKey])
+  @@unique([workspaceId, indicatorId, permanentDocumentId], map: "indicator_evidence_workspace_id_indicator_id_permanent_doc_key")
+  @@index([workspaceId, indicatorId, uploadedAt])
+  @@index([permanentDocumentId])
+  @@index([restoreUntil])
+  @@map("indicator_evidence")
+}
+
 model UserSession {
   id           String        @id @default(cuid())
   userId       String        @map("user_id")
@@ -262,6 +331,7 @@ model AuditEvent {
   actorUser     User?          @relation("audit_actor", fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@map("audit_events")
+  @@index([at(sort: Desc), id(sort: Desc)], map: "audit_events_at_id_idx")
   @@index([type, at])
   @@index([actorEmail, at])
 }

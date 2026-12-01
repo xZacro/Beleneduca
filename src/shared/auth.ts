@@ -1,6 +1,7 @@
 import { ApiError, apiGet, apiPost } from "./api";
+import { clearProfilePreview, getActiveProfilePreview, PROFILE_PREVIEW_EVENT, readProfilePreview } from "./profilePreviewState";
 
-export type Role = "FUNDACION" | "COLEGIO" | "ADMIN";
+export type Role = "FUNDACION" | "COLEGIO" | "ADMIN" | "PLATFORM_ADMIN";
 
 export type User = {
   name: string;
@@ -34,6 +35,8 @@ const AUTH_CHANGE_EVENT = "fni-auth-changed";
 let pendingSessionSync: Promise<User | null> | null = null;
 
 function persistUser(user: User | null) {
+  const preview = readProfilePreview();
+  if (!user || !user.roles.includes("PLATFORM_ADMIN") || preview && preview.actorEmail !== user.email) clearProfilePreview(false);
   if (!user) {
     localStorage.removeItem(STORAGE_KEY);
   } else {
@@ -108,7 +111,7 @@ export async function requestPasswordRecovery(email: string, message?: string) {
   });
 }
 
-export function getUser(): User | null {
+export function getAuthenticatedUser(): User | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
@@ -116,6 +119,12 @@ export function getUser(): User | null {
   } catch {
     return null;
   }
+}
+
+export function getUser(): User | null {
+  const actor = getAuthenticatedUser();
+  const preview = getActiveProfilePreview();
+  return actor && preview ? { ...actor, roles: [preview.role], schoolId: preview.schoolId } : actor;
 }
 
 export function setUser(user: User) {
@@ -130,10 +139,12 @@ export function subscribeAuthChanges(listener: () => void) {
   };
 
   window.addEventListener(AUTH_CHANGE_EVENT, listener as EventListener);
+  window.addEventListener(PROFILE_PREVIEW_EVENT, listener as EventListener);
   window.addEventListener("storage", handleStorage);
 
   return () => {
     window.removeEventListener(AUTH_CHANGE_EVENT, listener as EventListener);
+    window.removeEventListener(PROFILE_PREVIEW_EVENT, listener as EventListener);
     window.removeEventListener("storage", handleStorage);
   };
 }
@@ -149,7 +160,7 @@ export async function syncUserFromApi(options?: { force?: boolean }): Promise<Us
     pendingSessionSync = apiGet<User>("/auth/me")
       .then((user) => {
         persistUser(user);
-        return user;
+        return getUser();
       })
       .catch((error) => {
         if (error instanceof ApiError && error.status === 401) {
@@ -171,8 +182,20 @@ export function hasRole(user: User | null, role: Role) {
   return !!user?.roles?.includes(role);
 }
 
+export function isAdmin(user: User | null) {
+  return hasRole(user, "ADMIN") || hasRole(user, "PLATFORM_ADMIN");
+}
+
+export function getRoleLabel(role: Role) {
+  if (role === "PLATFORM_ADMIN") return "Administrador de plataforma";
+  if (role === "ADMIN") return "Admin";
+  if (role === "FUNDACION") return "Fundación";
+  return "Colegio";
+}
+
 export function roleLabel(user: User | null) {
   if (!user) return "-";
+  if (hasRole(user, "PLATFORM_ADMIN")) return getRoleLabel("PLATFORM_ADMIN");
   if (hasRole(user, "ADMIN")) return "Admin";
   if (hasRole(user, "FUNDACION")) return "Fundación";
   if (hasRole(user, "COLEGIO")) return "Colegio";

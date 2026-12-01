@@ -1,0 +1,18 @@
+{
+  "roles": ["FUNDACION", "ADMIN", "COLEGIO"],
+  "controlPath": "/platform/profile-preview",
+  "roleHeader": "x-fni-preview-role",
+  "schoolHeader": "x-fni-preview-school",
+  "roleQuery": "viewAsRole",
+  "schoolQuery": "viewAsSchool",
+  "editHeader": "x-fni-preview-edit",
+  "editQuery": "viewAsEdit",
+  "readPostPaths": [
+    "/auth/heartbeat",
+    "/auth/logout",
+    "/fni/documents/batch-download",
+    "/fni/document-catalog/delete-preview",
+    "/fni/permanent-documents/delete-preview"
+  ],
+  "readOnlyMessage": "Esta vista es de solo lectura. Vuelve a tu perfil para realizar cambios."
+}

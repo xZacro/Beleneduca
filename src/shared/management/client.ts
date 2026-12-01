@@ -17,9 +17,10 @@ export function closeManagementCycle(cycleId: string) {
   return apiPost<ManagementDashboardCycleDto>(`/management/cycles/${encodeURIComponent(cycleId)}/close`);
 }
 
-export function reopenManagementCycle(cycleId: string) {
+export function reopenManagementCycle(cycleId: string, reason: string) {
   return apiPost<ManagementDashboardCycleDto>(
-    `/management/cycles/${encodeURIComponent(cycleId)}/reopen`
+    `/management/cycles/${encodeURIComponent(cycleId)}/reopen`,
+    { reason }
   );
 }
 

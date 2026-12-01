@@ -14,6 +14,7 @@ export type FoundationSchoolRow = {
   cycleId: string;
   completionPct: number;
   status: FoundationReviewStatus;
+  submissionStatus?: string;
   lastActivityAt?: string;
   pendingCount?: number;
   observedCount?: number;

@@ -1,12 +1,7 @@
 import { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
-import {
-  deleteIndicatorDocument,
-  getUploadedPdfHref,
-  openUploadedPdf,
-  uploadIndicatorDocument,
-} from "../../../shared/fni/documentClient";
+import IndicatorEvidence from "../../../shared/fni/IndicatorEvidence";
 import { calcIndicatorPct, isIndicatorVisible, isQuestionVisible, statusFromPct } from "../../../shared/fni/logic";
 import {
   AREAS_SCHEMA,
@@ -16,6 +11,7 @@ import {
 import {
   defaultIndicatorResponse,
   defaultIndicatorReview,
+  getIndicatorFiles,
   type IndicatorCompletionStatus,
   type IndicatorResponse,
   type IndicatorReview,
@@ -23,6 +19,7 @@ import {
   type ReviewStatus,
 } from "../../../shared/fni/types";
 import { useFniWorkspace } from "../../../shared/fni/useFniWorkspace";
+import { getDocumentRequirement } from "../../../shared/fni/types";
 import { useCycleOptions } from "../../../shared/useCycleOptions";
 import { useFoundationSchoolDisplayName } from "../../../shared/useSchoolDirectory";
 
@@ -179,7 +176,7 @@ function SchoolReviewWorkspace({
   const { schoolLabel } = useFoundationSchoolDisplayName(schoolId, cycleId);
   const resolvedSchoolLabel = schoolLabelParam?.trim() || schoolLabel;
   const { cycles, loading: cyclesLoading } = useCycleOptions(cycleId);
-  const { workspace, loading, error, setReviews, setResponses } = useFniWorkspace({
+  const { workspace, loading, error, setReviews, setEvidence, setDocumentRequirement } = useFniWorkspace({
     schoolId,
     cycleId,
   });
@@ -192,7 +189,7 @@ function SchoolReviewWorkspace({
     () => cycles.find((cycle) => cycle.id === cycleId) ?? null,
     [cycleId, cycles]
   );
-  const cycleLocked = selectedCycle?.isClosed ?? false;
+  const cycleLocked = Boolean(selectedCycle?.isClosed || selectedCycle?.status === "ARCHIVED");
   const canManageEvidence = !cycleLocked;
 
   const rows = useMemo<ReviewRow[]>(() => {
@@ -285,49 +282,6 @@ function SchoolReviewWorkspace({
     }));
   };
 
-  const updateEvidence = async (
-    indicator: IndicatorSchema,
-    response: IndicatorResponse,
-    nextFile: File | null
-  ) => {
-    if (!canManageEvidence) return;
-
-    const uploadMoment = new Date();
-    const ref = { schoolId, cycleId };
-
-    try {
-      if (!nextFile) {
-        if (response.file?.id) {
-          await deleteIndicatorDocument(response.file.id);
-        }
-
-        await setResponses((current) => ({
-          ...current,
-          [indicator.id]: {
-            ...response,
-            file: null,
-            updatedAt: uploadMoment.toISOString(),
-          },
-        }));
-        return;
-      }
-
-      const uploadedFile = await uploadIndicatorDocument(ref, indicator.id, nextFile, response.file);
-
-      await setResponses((current) => ({
-        ...current,
-        [indicator.id]: {
-          ...response,
-          file: uploadedFile,
-          updatedAt: uploadMoment.toISOString(),
-        },
-      }));
-    } catch (uploadError) {
-      const message = uploadError instanceof Error ? uploadError.message : "No se pudo actualizar el archivo.";
-      window.alert(message);
-    }
-  };
-
   const formHref = `/foundation/schools/${encodeURIComponent(
     schoolId
   )}/form?cycleId=${encodeURIComponent(cycleId)}`;
@@ -385,7 +339,7 @@ function SchoolReviewWorkspace({
       )}
 
       {error && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
           {error}
         </div>
       )}
@@ -408,8 +362,8 @@ function SchoolReviewWorkspace({
       <div className="fni-data-panel p-4">
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-4">
-            <label className="fni-field-label">Buscar</label>
-            <input
+            <label htmlFor="ui-schoolreviewpage-field-1" className="fni-field-label">Buscar</label>
+            <input id="ui-schoolreviewpage-field-1"
               value={search}
               onChange={(event) => setParam("q", event.target.value)}
               placeholder="Indicador, área, documento, comentario..."
@@ -418,8 +372,8 @@ function SchoolReviewWorkspace({
           </div>
 
           <div className="lg:col-span-3">
-            <label className="fni-field-label">Área</label>
-            <select
+            <label htmlFor="ui-schoolreviewpage-field-2" className="fni-field-label">Área</label>
+            <select id="ui-schoolreviewpage-field-2"
               value={areaFilter}
               onChange={(event) => setParam("area", event.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium"
@@ -434,8 +388,8 @@ function SchoolReviewWorkspace({
           </div>
 
           <div className="lg:col-span-2">
-            <label className="fni-field-label">Estado de revisión</label>
-            <select
+            <label htmlFor="ui-schoolreviewpage-field-3" className="fni-field-label">Estado de revisión</label>
+            <select id="ui-schoolreviewpage-field-3"
               value={reviewFilter}
               onChange={(event) => setParam("reviewStatus", event.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium"
@@ -449,8 +403,8 @@ function SchoolReviewWorkspace({
           </div>
 
           <div className="lg:col-span-2">
-            <label className="fni-field-label">Completitud</label>
-            <select
+            <label htmlFor="ui-schoolreviewpage-field-4" className="fni-field-label">Completitud</label>
+            <select id="ui-schoolreviewpage-field-4"
               value={completionFilter}
               onChange={(event) => setParam("completion", event.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium"
@@ -479,7 +433,7 @@ function SchoolReviewWorkspace({
           filteredRows.map((row) => (
             <div
               key={row.indicator.id}
-              className={`rounded-2xl border bg-white p-5 shadow-sm ${
+              className={`rounded-2xl border bg-white p-5 shadow-sm [container-type:inline-size] ${
                 row.indicator.id === selectedIndicatorId ? "border-blue-300 ring-2 ring-blue-100" : "border-slate-200"
               }`}
             >
@@ -503,20 +457,12 @@ function SchoolReviewWorkspace({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {getUploadedPdfHref(row.response.file) ? (
-                    <button
-                      type="button"
-                      onClick={() => openUploadedPdf(row.response.file)}
-                      className="fni-toolbar-button"
-                    >
-                      Ver documento
-                    </button>
-                  ) : row.response.documentRef.trim() || row.response.comments.trim() ? (
+                  {getIndicatorFiles(row.response).length || row.response.documentRef.trim() || row.response.comments.trim() ? (
                     <Link
                       to={`${documentsBaseHref}&indicatorId=${encodeURIComponent(row.indicator.id)}`}
                       className="fni-toolbar-button"
                     >
-                      Ver documento
+                      Ver documentos
                     </Link>
                   ) : (
                     <span className="inline-flex cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-medium text-slate-500">
@@ -526,10 +472,10 @@ function SchoolReviewWorkspace({
                 </div>
               </div>
 
-              <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
-                <div className="lg:col-span-4">
+              <div className="mt-5 grid grid-cols-1 items-start gap-4 [@container(min-width:36rem)]:grid-cols-2">
+                <div className="min-w-0 space-y-4 break-words [overflow-wrap:anywhere]">
                   <div className="rounded-xl border border-slate-200 p-4">
-                    <div className="text-sm font-semibold text-slate-900">Respuestas del colegio</div>
+                    <h4 className="text-sm font-semibold text-slate-900">Respuestas del colegio</h4>
 
                     <div className="mt-3 space-y-2">
                       {row.indicator.questions
@@ -544,11 +490,8 @@ function SchoolReviewWorkspace({
                         ))}
                     </div>
                   </div>
-                </div>
-
-                <div className="lg:col-span-3">
                   <div className="rounded-xl border border-slate-200 p-4">
-                    <div className="text-sm font-semibold text-slate-900">Evidencia y comentario</div>
+                    <h4 className="text-sm font-semibold text-slate-900">Referencia y comentario</h4>
 
                     <div className="mt-3 space-y-3 text-sm">
                       <div>
@@ -566,75 +509,17 @@ function SchoolReviewWorkspace({
                       </div>
                     </div>
 
-                    <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        PDF de soporte
-                      </div>
-
-                      {getUploadedPdfHref(row.response.file) ? (
-                        <div className="mt-2 space-y-2">
-                          <div className="break-words text-sm font-medium text-slate-800">
-                            {row.response.file?.name ?? "Documento adjunto"}
-                          </div>
-                          <div className="flex flex-wrap gap-2">
-                            {row.response.file && (
-                              <button
-                                type="button"
-                                onClick={() => openUploadedPdf(row.response.file)}
-                                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
-                              >
-                                Ver PDF
-                              </button>
-                            )}
-
-                            {canManageEvidence && row.response.file?.id && (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  await updateEvidence(row.indicator, row.response, null);
-                                }}
-                                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 hover:bg-rose-100"
-                              >
-                                Quitar PDF
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="mt-2 space-y-2">
-                          {canManageEvidence ? (
-                            <>
-                              <input
-                                type="file"
-                                accept="application/pdf"
-                                className="block w-full text-sm"
-                                onChange={async (event) => {
-                                  const file = event.target.files?.[0] ?? null;
-                                  await updateEvidence(row.indicator, row.response, file);
-                                  event.currentTarget.value = "";
-                                }}
-                              />
-                              <p className="text-xs text-slate-500">
-                                Fundación y administración pueden adjuntar aquí el respaldo PDF de este indicador.
-                              </p>
-                            </>
-                          ) : (
-                            <div className="text-sm text-slate-500">Sin PDF adjunto.</div>
-                          )}
-                        </div>
-                      )}
-                    </div>
                   </div>
                 </div>
 
-                <div className="lg:col-span-5">
-                  <div className="rounded-xl border border-slate-200 p-4">
-                    <div className="text-sm font-semibold text-slate-900">Revisión Fundación / Admin</div>
+                <div className="min-w-0">
+                  <div className="rounded-xl border border-slate-200 p-4 [container-type:inline-size]">
+                    <h4 className="text-sm font-semibold text-slate-900">Revisión Fundación / Admin</h4>
 
                     <div className="mt-3 grid grid-cols-1 gap-3">
                       <div>
-                        <label className="block text-xs font-medium text-slate-600">Estado de revisión</label>
-                        <select
+                        <label htmlFor={`review-${row.indicator.id}-field-5`} className="block text-sm font-medium text-slate-600">Estado de revisión</label>
+                        <select id={`review-${row.indicator.id}-field-5`}
                           value={row.review.status}
                           disabled={cycleLocked}
                           onChange={(event) =>
@@ -654,8 +539,8 @@ function SchoolReviewWorkspace({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-600">Comentario de revisión</label>
-                        <textarea
+                        <label htmlFor={`review-${row.indicator.id}-field-6`} className="block text-sm font-medium text-slate-600">Comentario de revisión</label>
+                        <textarea id={`review-${row.indicator.id}-field-6`}
                           value={row.review.reviewComment}
                           disabled={cycleLocked}
                           onChange={(event) =>
@@ -671,12 +556,12 @@ function SchoolReviewWorkspace({
                         />
                       </div>
 
-                      <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+                      <div role="group" aria-label="Acciones de revisión" className="grid grid-cols-1 gap-2 [@container(min-width:22rem)]:grid-cols-3">
                         <button
                           type="button"
                           disabled={cycleLocked}
                           onClick={() => updateReview(row.indicator.id, { status: "aprobado" })}
-                          className={`rounded-lg border px-3 py-2 text-sm font-medium ${
+                          className={`min-h-11 whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-medium ${
                             cycleLocked
                               ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500"
                               : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
@@ -689,7 +574,7 @@ function SchoolReviewWorkspace({
                           type="button"
                           disabled={cycleLocked}
                           onClick={() => updateReview(row.indicator.id, { status: "observado" })}
-                          className={`rounded-lg border px-3 py-2 text-sm font-medium ${
+                          className={`min-h-11 whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-medium ${
                             cycleLocked
                               ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500"
                               : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
@@ -702,7 +587,7 @@ function SchoolReviewWorkspace({
                           type="button"
                           disabled={cycleLocked}
                           onClick={() => updateReview(row.indicator.id, { status: "bloqueado" })}
-                          className={`rounded-lg border px-3 py-2 text-sm font-medium ${
+                          className={`min-h-11 whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-medium ${
                             cycleLocked
                               ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500"
                               : "border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100"
@@ -720,6 +605,20 @@ function SchoolReviewWorkspace({
                   </div>
                 </div>
               </div>
+              {row.indicator.hasDocumentFields && (
+                <div className="mt-4">
+                  <IndicatorEvidence
+                    refContext={{ schoolId, cycleId }}
+                    indicatorId={row.indicator.id}
+                    indicatorLabel={row.indicator.name}
+                    files={getIndicatorFiles(row.response)}
+                    canEdit={canManageEvidence}
+                    onChange={(files) => setEvidence(row.indicator.id, files)}
+                    documentRequirement={getDocumentRequirement(row.response)}
+                    onRequirementChange={(value) => setDocumentRequirement(row.indicator.id, value)}
+                  />
+                </div>
+              )}
             </div>
           ))
         )}

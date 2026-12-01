@@ -26,6 +26,7 @@ Variables clave:
 - `FNI_LOG_LEVEL`: `debug`, `info`, `warn`, `error`
 - `FNI_LOG_FORMAT`: `pretty` o `json`
 - `FNI_REQUEST_LOG`: `true` para log por request, recomendado en staging
+- `FNI_DOCUMENT_TRASH_DAYS`: dias de recuperacion para nuevas eliminaciones, 30 por defecto, entre 1 y 365
 - `FNI_SERVE_STATIC`: sirve `dist/` desde la API cuando vale `true`
 - `FNI_STATIC_DIR`: carpeta a servir, por defecto `dist`
 - `FNI_RECOVERY_EMAIL_TO`: correo que recibe las solicitudes de recuperacion
@@ -39,9 +40,9 @@ Variables clave:
 ## Checklist de staging
 
 1. Copiar [`.env.staging.example`](C:/Users/tokyotech/Desktop/Lunaria%20IA/BELEN%20EDUCA/fni-portal/.env.staging.example) a `.env`.
-2. Confirmar PostgreSQL accesible y correr `npm run db:push`.
-3. Aplicar migraciones con `npm run db:deploy`.
-4. Sembrar datos base con `npm run db:seed`.
+2. Confirmar PostgreSQL accesible en una base aislada de staging.
+3. Aplicar migraciones con `npm run db:deploy` y generar el cliente con `npm run db:generate`. No crear primero el esquema con `db:push`: las migraciones necesitan conservar su historial.
+4. Solo en una base nueva y ficticia, sembrar datos base con `npm run db:seed`. No usar semillas sobre datos reales ni durante una actualización.
 5. Validar el proyecto con `npm run check:full`.
 6. Levantar la API con `npm run api`.
 7. Confirmar `GET /api/health` y `GET /api/ready`.
@@ -113,9 +114,31 @@ automatica. Revisa el servicio con
 `docker compose -f docker-compose.prod.yml logs --tail 80 app` y comprueba tambien
 `https://fnibeleneduca.cl` desde el navegador.
 
+### Publicacion de la eliminacion de permanentes
+
+Esta entrega modifica el esquema: incluye `20261122_permanent_library_deletion`, que agrega la fecha de retiro de biblioteca sin modificar las evidencias existentes. El actualizador simple anterior se detendra ante ese cambio; preparar un respaldo conjunto de PostgreSQL y documentos y aplicar las migraciones con la configuracion real antes de levantar la nueva API. Seguir el procedimiento de migraciones de esta guia, sin ejecutar semillas sobre los datos reales. El comportamiento de retencion y limpieza se detalla en [Base de datos](database.md#eliminacion-de-documentos-permanentes).
+
+Despues de publicar, comprobar disponibilidad, consulta y descarga de una evidencia historica, biblioteca activa y permisos de Colegio. La verificacion local del desarrollo no confirma la publicacion en Hostinger; su estado se registra por separado en [Avance de Documentos](avance-documentos.md).
+
+La entrega incorpora ademas `20261123_document_recovery` para la papelera. Aplicar tambien esa migracion antes de iniciar la nueva API y respaldar base y PDF juntos. El Compose de produccion pasa `FNI_DOCUMENT_TRASH_DAYS`, con valor predeterminado 30. Verificar en un entorno de prueba la ruta Documentos → Papelera, una restauracion al indicador y otra a la biblioteca, y comprobar que Colegio no restaure permanentes ni un PDF de ciclo cerrado. La limpieza de vencidos corre al iniciar la API y cada cinco minutos; si la API se detiene, la limpieza espera al siguiente inicio, sin extender el plazo de restauracion.
+
+Para No aplica documental se agrega `20261123_document_not_applicable`. Aplicar todas las migraciones pendientes con la imagen revisada antes de iniciar la nueva API; el orden de estas migraciones aditivas no requiere cargar semillas. Comprobar en prueba un indicador sin PDF, motivo obligatorio, visibilidad del motivo entre Colegio y Fundacion, retorno a PDF pendiente, rechazo con PDF existentes y consulta sin edicion de un ciclo cerrado. Los respaldos Prisma de esta version incluyen `indicator_document_requirements`.
+
 Los cambios de esquema requieren un despliegue planificado con respaldo y las
 migraciones correspondientes; no ejecutes `db:seed` como parte de una actualizacion
 normal.
+
+Para habilitar varios PDF por indicador y Documentos permanentes, sigue este orden.
+
+1. Con el código de la versión revisada, construye las imágenes de `app` y
+   `seed` antes de la ventana de actualización.
+2. Detén `app` para pausar las cargas durante la migración y respalda PostgreSQL
+   y el volumen `fni_documents` desde ese mismo estado.
+3. Ejecuta la migración con
+   `docker compose -f docker-compose.prod.yml --profile tools run --rm --no-deps seed npm run db:deploy`.
+   La migración incorpora las referencias de los PDF previos a la lista de evidencias.
+4. Levanta la nueva imagen con `docker compose -f docker-compose.prod.yml up -d --no-deps app`.
+   Verifica `/api/ready` y comprueba que un PDF anterior siga abriendo.
 
 Si solo cambiaste configuracion:
 
@@ -172,13 +195,21 @@ Salida:
 - escribe `manifest.json`
 - en modo `json` copia `server/.data`
 - en modo `prisma` exporta tablas clave a `database.json` y copia `documents/` si existe
+- en modo `prisma` también copia `audit-proof/` e informa `copiedAuditProof` en el manifiesto; el modo JSON lo incluye al copiar el directorio de datos completo
 
 Importante:
 
 - el backup `prisma` es un respaldo logico de la aplicacion, no reemplaza un `pg_dump` o backup administrado del motor
 - los PDFs siguen viviendo en storage local, asi que deben respaldarse junto con la base
+- los tres archivos de `audit-proof/` (historial, cierre firmado y clave) deben respaldarse juntos y con acceso restringido. Pausar las escrituras de la API durante la copia, o usar una instantánea coherente; la copia simple no garantiza consistencia con actividad concurrente. No borrar ni regenerar la clave para resolver errores de integridad.
+
+La entrega local del 30 de noviembre agrega `202611300002_activity_audit_indexes`, solo con índices de auditoría. Aplicar esta y las migraciones acumuladas después de la aprobación y del respaldo conjunto; no ejecutar semillas sobre datos reales. El volumen persistente debe conservar `audit-proof/` entre recreaciones de la API. Su escritura está diseñada para un solo proceso API. Alcance, límites y pendientes con TI en [Actividad y seguridad](actividad-seguridad.md); la copia externa y la restauración de producción siguen sin verificarse.
 
 ## Monitoreo minimo recomendado
+
+La preparación específica de esta entrega acumulada está en [Entrega de servidor, 1 de diciembre de 2026](entrega-servidor-20261201.md). El camino aprobado es recibir `main` mediante Git y ejecutar `scripts/ops/publicar-version.sh`: construye antes de pausar, respalda la base y el volumen completo, aplica migraciones sin semillas y verifica disponibilidad. No usar el actualizador de ajustes pequeños para saltarse su bloqueo de cambios de esquema. El paquete local es una alternativa opcional.
+
+La opción Permitir cambios en esta demo es exclusivamente local: exige `NODE_ENV` distinto de production, JSON, escucha 127.0.0.1 y `FNI_DEMO_MODE=true`/`FNI_DEMO_PROFILE_EDIT=true`. No agregar esos indicadores al despliegue. `NODE_ENV=production` rechaza la edición desde otro perfil. La imagen incluye `src/shared/fni/profilePreviewPolicy.mjs` y `src/shared/security/passwordPolicy.mjs`, importados por el servidor, además de los esquemas compartidos. Estas copias se revisaron en código; la construcción y comprobación de la imagen final siguen formando parte de la entrega posterior. No hay migración nueva por esta opción.
 
 - `GET /api/health`: confirma que el proceso HTTP esta arriba
 - `GET /api/ready`: confirma storage y documents accesibles

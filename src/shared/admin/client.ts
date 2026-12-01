@@ -7,6 +7,8 @@ import type {
   AdminUserCreateRequest,
   AdminUserDto,
   AdminUserUpdateRequest,
+  ActivityReport,
+  AccessRecoveryRequest,
   CycleSummaryDto,
   SchoolSummaryDto,
 } from "./apiContracts";
@@ -49,6 +51,9 @@ export function listSessions() {
 export function listAuditEvents() {
   return apiGet<AdminAuditEventDto[]>("/admin/audit");
 }
+
+export function listActivity(params: URLSearchParams) { return apiGet<ActivityReport>(`/admin/activity?${params}`); }
+export function listAccessRecoveryRequests() { return apiGet<AccessRecoveryRequest[]>("/admin/access-requests"); }
 
 export function resolvePasswordRecoveryRequest(requesterEmail: string) {
   return apiPost<void, { requesterEmail: string }>("/admin/audit/password-recovery/resolve", {

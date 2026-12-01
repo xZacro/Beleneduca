@@ -1,19 +1,21 @@
-﻿import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import KpiCard from "../../shared/ui/MetricCard";
+import ConfirmActionDialog from "../../shared/ui/ConfirmActionDialog";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ROUTES } from "../../app/routes/routeConfig";
 import type { CycleSummaryDto } from "../../shared/admin/apiContracts";
-import { hasRole } from "../../shared/auth";
+import { getUser, hasRole, isAdmin } from "../../shared/auth";
 import { useCycleOptions } from "../../shared/useCycleOptions";
 import {
   closeManagementCycle,
   createManagementCycle,
   getManagementDashboard,
-  reopenManagementCycle,
   updateManagementCycle,
 } from "../../shared/management/client";
 import { useResolvedAuthUser } from "../../shared/useResolvedAuthUser";
 import { normalizeSchoolCode, normalizeSchoolName } from "../../shared/fni/schools";
+import SchoolLogo from "../../shared/fni/SchoolLogo";
 import type {
   ManagementDashboardDto,
   ManagementDashboardIssueDto,
@@ -26,13 +28,6 @@ type ComplianceCategory = "Optima" | "Buena" | "Media" | "Baja" | "Muy baja";
 const EMPTY_SCHOOLS: ManagementDashboardSchoolDto[] = [];
 const EMPTY_ISSUES: ManagementDashboardIssueDto[] = [];
 
-function kpiTone(kind: "blue" | "amber" | "green" | "rose" | "slate") {
-  if (kind === "blue") return { shell: "border-blue-200 bg-gradient-to-br from-blue-50 via-white to-white", value: "text-blue-700", accent: "bg-blue-500" };
-  if (kind === "amber") return { shell: "border-amber-200 bg-gradient-to-br from-amber-50 via-white to-white", value: "text-amber-700", accent: "bg-amber-500" };
-  if (kind === "green") return { shell: "border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-white", value: "text-emerald-700", accent: "bg-emerald-500" };
-  if (kind === "rose") return { shell: "border-rose-200 bg-gradient-to-br from-rose-50 via-white to-white", value: "text-rose-700", accent: "bg-rose-500" };
-  return { shell: "border-slate-200 bg-gradient-to-br from-slate-50 via-white to-white", value: "text-slate-700", accent: "bg-slate-500" };
-}
 
 function badgeTone(kind: "blue" | "amber" | "green" | "rose" | "slate") {
   if (kind === "blue") return "border-blue-200 bg-blue-50 text-blue-800";
@@ -40,13 +35,6 @@ function badgeTone(kind: "blue" | "amber" | "green" | "rose" | "slate") {
   if (kind === "green") return "border-emerald-200 bg-emerald-50 text-emerald-800";
   if (kind === "rose") return "border-rose-200 bg-rose-50 text-rose-800";
   return "border-slate-200 bg-slate-50 text-slate-700";
-}
-
-function barTone(pct: number) {
-  if (pct >= 80) return "bg-emerald-500";
-  if (pct >= 50) return "bg-blue-500";
-  if (pct >= 25) return "bg-amber-500";
-  return "bg-rose-500";
 }
 
 function categoryTone(category: ComplianceCategory) {
@@ -114,6 +102,17 @@ function statusTone(status: ManagementDashboardSchoolDto["status"]) {
   return "slate";
 }
 
+function attentionReason(school: ManagementDashboardSchoolDto): {
+  label: string;
+  tone: "rose" | "amber" | "slate";
+} {
+  if (school.blockingCount > 0) return { label: `${school.blockingCount} ${school.blockingCount === 1 ? "bloqueado" : "bloqueados"}`, tone: "rose" };
+  if (school.observedCount > 0) return { label: `${school.observedCount} ${school.observedCount === 1 ? "observado" : "observados"}`, tone: "amber" };
+  if (school.pendingCount > 0) return { label: `${school.pendingCount} ${school.pendingCount === 1 ? "pendiente" : "pendientes"}`, tone: "slate" };
+  if (school.missingEvidenceCount > 0) return { label: `${school.missingEvidenceCount} sin evidencia`, tone: "amber" };
+  return { label: "Sin envío", tone: "slate" };
+}
+
 function MiniBadge({
   children,
   tone = "slate",
@@ -123,7 +122,7 @@ function MiniBadge({
 }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${badgeTone(
+      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-sm font-medium ${badgeTone(
         tone
       )}`}
     >
@@ -132,30 +131,6 @@ function MiniBadge({
   );
 }
 
-function KpiCard({
-  title,
-  value,
-  subtitle,
-  tone,
-}: {
-  title: string;
-  value: string | number;
-  subtitle: string;
-  tone: "blue" | "amber" | "green" | "rose" | "slate";
-}) {
-  const styles = kpiTone(tone);
-
-  return (
-    <div className={`fni-metric-card ${styles.shell}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{title}</div>
-        <span className={`mt-1 h-2.5 w-10 rounded-full ${styles.accent}`} />
-      </div>
-      <div className={`mt-4 text-4xl font-semibold tracking-tight ${styles.value}`}>{value}</div>
-      <div className="mt-2 text-sm leading-6 text-slate-600">{subtitle}</div>
-    </div>
-  );
-}
 
 type CycleMode = "edit" | "create";
 type CycleBusyAction = "create" | "update" | "close" | "reopen";
@@ -267,15 +242,15 @@ function ConsolidatedResultsTable({
       </div>
 
       <div className="mt-4 fni-data-table-shell">
-        <div className="fni-data-table-scroll">
+        <div role="region" aria-label="Tabla: resultados del ciclo" tabIndex={0} className="fni-data-table-scroll">
           <table className="fni-data-table">
             <thead className="bg-slate-900">
               <tr className="text-left text-sm text-white">
-                <th className="px-4 py-3 font-medium">Colegio</th>
-                <th className="px-4 py-3 font-medium">Cumplimiento</th>
-                <th className="px-4 py-3 font-medium">Categoría</th>
-                <th className="px-4 py-3 font-medium">Estado</th>
-                <th className="px-4 py-3 font-medium">Última actividad</th>
+                <th scope="col" className="px-4 py-3 font-medium">Colegio</th>
+                <th scope="col" className="px-4 py-3 font-medium">Cumplimiento</th>
+                <th scope="col" className="px-4 py-3 font-medium">Categoría</th>
+                <th scope="col" className="px-4 py-3 font-medium">Estado</th>
+                <th scope="col" className="px-4 py-3 font-medium">Última actividad</th>
               </tr>
             </thead>
 
@@ -333,6 +308,7 @@ function schoolDocumentsLink(cycleId: string, schoolId: string) {
 
 export function ManagementDashboard({ mode }: { mode: ManagementDashboardMode }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const cycleId = searchParams.get("cycleId") ?? "2026";
   const [refreshVersion, setRefreshVersion] = useState(0);
   const { cycles, loading: cyclesLoading } = useCycleOptions(cycleId, refreshVersion);
@@ -345,6 +321,9 @@ export function ManagementDashboard({ mode }: { mode: ManagementDashboardMode })
   const [cycleBusyAction, setCycleBusyAction] = useState<CycleBusyAction | null>(null);
   const [cycleActionError, setCycleActionError] = useState<string | null>(null);
   const [cycleActionNotice, setCycleActionNotice] = useState<string | null>(null);
+  const [cycleSettingsOpen, setCycleSettingsOpen] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const cycleSettingsRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -381,7 +360,7 @@ export function ManagementDashboard({ mode }: { mode: ManagementDashboardMode })
   const schools = dashboard?.schools ?? EMPTY_SCHOOLS;
   const issues = dashboard?.issues ?? EMPTY_ISSUES;
   const cycle = dashboard?.cycle ?? null;
-  const canReopenCycle = mode === "admin";
+  const canReopenCycle = hasRole(getUser(), "PLATFORM_ADMIN");
   const isCycleBusy = cycleBusyAction !== null;
   const isClosedSelectedCycle = cycleMode === "edit" && Boolean(cycle?.isClosed);
   const cycleFieldsDisabled = isCycleBusy || isClosedSelectedCycle;
@@ -416,7 +395,10 @@ export function ManagementDashboard({ mode }: { mode: ManagementDashboardMode })
   }, [schools]);
 
   const attentionSchools = useMemo(() => {
-    return [...schools].sort((left, right) => {
+    return schools.filter((school) =>
+      school.blockingCount > 0 || school.observedCount > 0 || school.pendingCount > 0 ||
+      school.missingEvidenceCount > 0 || !school.submitted
+    ).sort((left, right) => {
       const leftScore =
         left.blockingCount * 100 +
         left.observedCount * 20 +
@@ -449,11 +431,18 @@ export function ManagementDashboard({ mode }: { mode: ManagementDashboardMode })
   };
 
   const beginCreateCycle = () => {
+    setCycleSettingsOpen(true);
     setCycleMode("create");
     setCycleForm(buildNewCycleForm(cycles));
     setCycleActionError(null);
     setCycleActionNotice(null);
   };
+
+  useEffect(() => {
+    if (cycleMode === "create" && cycleSettingsOpen) {
+      cycleSettingsRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [cycleMode, cycleSettingsOpen]);
 
   const restoreSelectedCycle = () => {
     if (!cycle) return;
@@ -543,6 +532,7 @@ export function ManagementDashboard({ mode }: { mode: ManagementDashboardMode })
 
     try {
       const closed = await closeManagementCycle(cycle.id);
+      setConfirmClose(false);
       setDashboard((current) => (current ? { ...current, cycle: closed } : current));
       setCycleForm(buildCycleFormFromCycle(closed));
       setCycleActionNotice(`${closed.name} fue cerrado correctamente.`);
@@ -556,26 +546,9 @@ export function ManagementDashboard({ mode }: { mode: ManagementDashboardMode })
     }
   };
 
-  const onReopenCycle = async () => {
+  const onReopenCycle = () => {
     if (!cycle || !cycle.isClosed || !canReopenCycle) return;
-
-    setCycleBusyAction("reopen");
-    setCycleActionError(null);
-    setCycleActionNotice(null);
-
-    try {
-      const reopened = await reopenManagementCycle(cycle.id);
-      setDashboard((current) => (current ? { ...current, cycle: reopened } : current));
-      setCycleForm(buildCycleFormFromCycle(reopened));
-      setCycleActionNotice(`${reopened.name} fue reabierto correctamente.`);
-      setRefreshVersion((current) => current + 1);
-    } catch (reopenError) {
-      setCycleActionError(
-        reopenError instanceof Error ? reopenError.message : "No se pudo reabrir el ciclo."
-      );
-    } finally {
-      setCycleBusyAction(null);
-    }
+    navigate(ROUTES.platform.root + "?cycleId=" + encodeURIComponent(cycle.id));
   };
 
   return (
@@ -583,7 +556,7 @@ export function ManagementDashboard({ mode }: { mode: ManagementDashboardMode })
       <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
         <div>
           <div className="fni-page-kicker">
-            Dashboard <span className="mx-2">/</span> {dashboardSection} <span className="mx-2">/</span> Ciclo{" "}
+            FNI <span className="mx-2">/</span> {dashboardSection} <span className="mx-2">/</span> Ciclo{" "}
             {cycleId}
           </div>
           <h1 className="fni-page-title">{dashboardTitle}</h1>
@@ -629,203 +602,26 @@ export function ManagementDashboard({ mode }: { mode: ManagementDashboardMode })
       )}
 
       {error && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
           {error}
         </div>
       )}
 
       {!loading && cycle && (
         <>
-          <div
-            className={`rounded-2xl border p-4 ${
-              cycle.isClosed
-                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-blue-200 bg-blue-50 text-blue-900"
-            }`}
-          >
-            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <div className="text-sm font-semibold">
-                  {cycle.isClosed ? `${cycle.name} cerrado` : `${cycle.name} activo`}
-                </div>
-                <div className="mt-1 text-sm">
-                  {cycle.isClosed
-                    ? `El consolidado del ciclo ya está habilitado.${cycle.closedAt ? ` Cierre registrado el ${formatDate(cycle.closedAt)}.` : ""}`
-                    : `${summary.submittedCount} colegios ya enviaron su formulario, ${summary.noSubmissionCount} aún no lo ha enviado y hay ${summary.blockedCount} bloqueantes críticos abiertos.`}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <MiniBadge tone="blue">Activos: {summary.schoolsCount}</MiniBadge>
-                <MiniBadge tone="amber">Pendientes de revisión: {summary.pendingReview}</MiniBadge>
-                <MiniBadge tone="rose">Bloqueantes: {summary.blockedCount}</MiniBadge>
-              </div>
+          <div className="fni-data-panel flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">{cycle.name}</h2>
+              <p className="mt-1 text-sm leading-6 text-slate-600">
+                {cycle.isClosed
+                  ? `Resultados consolidados disponibles.${cycle.closedAt ? ` Cerrado el ${formatDate(cycle.closedAt)}.` : ""}`
+                  : "Los resultados consolidados estarán disponibles al cerrar el ciclo."}
+              </p>
             </div>
+            <div><MiniBadge tone={cycle.isClosed ? "slate" : "green"}>{cycle.isClosed ? "Cerrado" : "Activo"}</MiniBadge></div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">Gestión del ciclo</h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Fundación y administración pueden crear, editar y cerrar ciclos abiertos. Solo
-                  administración puede reabrirlos.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <MiniBadge tone={cycleMode === "create" ? "amber" : cycle?.isClosed ? "slate" : "blue"}>
-                  {cycleMode === "create" ? "Nuevo ciclo" : cycle?.isClosed ? "Cerrado" : "Activo"}
-                </MiniBadge>
-                {cycle && <MiniBadge tone="green">{cycle.name}</MiniBadge>}
-              </div>
-            </div>
-
-            {cycleActionError && (
-              <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-                {cycleActionError}
-              </div>
-            )}
-
-            {cycleActionNotice && (
-              <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-                {cycleActionNotice}
-              </div>
-            )}
-
-            <div className="mt-4 grid grid-cols-1 gap-4">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                  <label className="fni-field-label">Id del ciclo</label>
-                  <input
-                    value={cycleForm.id}
-                    disabled={cycleMode === "edit" || isCycleBusy}
-                    onChange={(event) => onCycleFormChange({ id: event.target.value })}
-                    className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
-                      cycleMode === "edit" || isCycleBusy
-                        ? "cursor-not-allowed bg-slate-100 text-slate-500"
-                        : "bg-white"
-                    }`}
-                    placeholder="2027"
-                  />
-                </div>
-
-                <div>
-                  <label className="fni-field-label">Nombre visible</label>
-                  <input
-                    value={cycleForm.name}
-                    disabled={cycleFieldsDisabled}
-                    onChange={(event) => onCycleFormChange({ name: event.target.value })}
-                    className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
-                      cycleFieldsDisabled ? "cursor-not-allowed bg-slate-100 text-slate-500" : "bg-white"
-                    }`}
-                    placeholder="Ciclo 2027"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                  <label className="fni-field-label">Fecha de inicio</label>
-                  <input
-                    type="date"
-                    value={cycleForm.startsAt}
-                    disabled={cycleFieldsDisabled}
-                    onChange={(event) => onCycleFormChange({ startsAt: event.target.value })}
-                    className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
-                      cycleFieldsDisabled ? "cursor-not-allowed bg-slate-100 text-slate-500" : "bg-white"
-                    }`}
-                  />
-                </div>
-
-                <div>
-                  <label className="fni-field-label">Fecha de termino</label>
-                  <input
-                    type="date"
-                    value={cycleForm.endsAt}
-                    disabled={cycleFieldsDisabled}
-                    onChange={(event) => onCycleFormChange({ endsAt: event.target.value })}
-                    className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
-                      cycleFieldsDisabled ? "cursor-not-allowed bg-slate-100 text-slate-500" : "bg-white"
-                    }`}
-                  />
-                </div>
-              </div>
-
-              {cycleMode === "edit" && cycle?.isClosed && (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                  {canReopenCycle
-                    ? "El ciclo está cerrado. Reábrelo para volver a editar su configuración y permitir nuevos cambios."
-                    : "El ciclo está cerrado. Un administrador debe reabrirlo antes de volver a editarlo."}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <button
-                  type="button"
-                  onClick={() => void onSaveCycle()}
-                  disabled={isCycleBusy || isClosedSelectedCycle}
-                  className={
-                    isCycleBusy || isClosedSelectedCycle
-                      ? "fni-toolbar-button opacity-70"
-                      : "fni-toolbar-button-primary"
-                  }
-                >
-                  {cycleBusyAction === "create"
-                    ? "Abriendo ciclo..."
-                    : cycleBusyAction === "update"
-                    ? "Guardando..."
-                    : cycleMode === "create"
-                    ? "Crear ciclo"
-                    : cycle?.isClosed
-                    ? "Ciclo cerrado"
-                    : "Guardar configuración"}
-                </button>
-
-                {cycleMode === "create" ? (
-                  <button
-                    type="button"
-                    onClick={restoreSelectedCycle}
-                    disabled={isCycleBusy}
-                    className="fni-toolbar-button"
-                  >
-                    Cancelar nuevo ciclo
-                  </button>
-                ) : cycle?.isClosed ? (
-                  <button
-                    type="button"
-                    onClick={() => void onReopenCycle()}
-                    disabled={isCycleBusy || !canReopenCycle}
-                    className="fni-toolbar-button"
-                  >
-                    {cycleBusyAction === "reopen"
-                      ? "Reabriendo..."
-                      : canReopenCycle
-                      ? "Reabrir ciclo"
-                      : "Solo admin puede reabrir"}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => void onCloseCycle()}
-                    disabled={isCycleBusy}
-                    className="fni-toolbar-button"
-                  >
-                    {cycleBusyAction === "close" ? "Cerrando..." : `Cerrar ${cycle?.name ?? "ciclo"}`}
-                  </button>
-                )}
-
-                <Link
-                  to={`${ROUTES.foundation.schools}?cycleId=${encodeURIComponent(cycleId)}`}
-                  className="fni-toolbar-button text-center"
-                >
-                  Ver colegios
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <KpiCard
               title="Colegios activos"
               value={summary.schoolsCount}
@@ -835,7 +631,7 @@ export function ManagementDashboard({ mode }: { mode: ManagementDashboardMode })
             <KpiCard
               title="Avance global"
               value={`${summary.avgProgress}%`}
-              subtitle="Promedio real de completitud"
+              subtitle="Promedio entre colegios"
               tone="green"
             />
             <KpiCard
@@ -852,239 +648,278 @@ export function ManagementDashboard({ mode }: { mode: ManagementDashboardMode })
             />
           </div>
 
-          {cycle.isClosed ? (
+          {cycle.isClosed && (
             <ConsolidatedResultsTable schools={schools} cycleLabel={cycle.name} />
-          ) : (
-            <div className="fni-empty-state-panel bg-slate-50">
-              Los resultados consolidados aparecerán aquí cuando el ciclo se cierre.
-            </div>
           )}
 
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-5">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">Colegios que requieren atención</h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Priorizados por bloqueos, observaciones, pendientes y falta de envío.
-                </p>
+          <section aria-labelledby="attention-schools-title" className="fni-data-panel">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
+                <h2 id="attention-schools-title" className="text-lg font-semibold text-slate-900">Colegios que requieren atención</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-600">Prioridades por bloqueos, observaciones y tareas pendientes.</p>
               </div>
-
-              <div className="mt-4 space-y-3">
-                {attentionSchools.map((school) => {
-                  const schoolCode = normalizeSchoolCode(school.code);
-                  const displayName = normalizeSchoolName(schoolCode, school.name);
-
-                  return (
-                    <div key={school.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <div className="text-sm font-semibold text-slate-900">{displayName}</div>
-                            <MiniBadge tone={school.submitted ? "blue" : "amber"}>
-                              {school.submitted ? "Enviado" : "Sin envío"}
-                            </MiniBadge>
-                            <MiniBadge tone={statusTone(school.status)}>{statusLabel(school.status)}</MiniBadge>
-                          </div>
-
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {school.pendingCount > 0 && (
-                              <MiniBadge tone="amber">Pendientes: {school.pendingCount}</MiniBadge>
-                            )}
-                            {school.observedCount > 0 && (
-                              <MiniBadge tone="amber">Observados: {school.observedCount}</MiniBadge>
-                            )}
-                            {school.blockingCount > 0 && (
-                              <MiniBadge tone="rose">Bloqueados: {school.blockingCount}</MiniBadge>
-                            )}
-                            {school.missingEvidenceCount > 0 && (
-                              <MiniBadge tone="slate">Sin evidencia: {school.missingEvidenceCount}</MiniBadge>
-                            )}
-                          </div>
-
-                          <div className="mt-3">
-                            <div className="mb-2 flex items-center justify-between text-xs text-slate-500">
-                              <span>Avance</span>
-                              <span>{school.completionPct}%</span>
-                            </div>
-
-                            <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
-                              <div
-                                className={`h-full rounded-full ${barTone(school.completionPct)}`}
-                                style={{ width: `${school.completionPct}%` }}
-                              />
-                            </div>
-                          </div>
-
-                          <div className="mt-2 text-xs text-slate-500">
-                            Última actividad: {formatRelative(school.lastActivityAt)}
-                          </div>
-                        </div>
-
-                        <div className="flex flex-col gap-2">
-                          <Link
-                            to={schoolDocumentsLink(cycle.id, school.id)}
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
-                          >
-                            Documentos
-                          </Link>
-                          <Link to={schoolReviewLink(cycle.id, school.id)} className="fni-toolbar-button-primary">
-                            Revisión
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-7">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-900">Observaciones y bloqueos recientes</h2>
-                  <p className="mt-1 text-sm text-slate-600">
-                    Registros detectados a partir de las revisiones guardadas.
-                  </p>
-                </div>
-
-                <MiniBadge tone="slate">{`${issues.length} issues abiertas`}</MiniBadge>
-              </div>
-
-              {issues.length === 0 ? (
-                <div className="fni-empty-state-panel mt-4 min-h-[260px]">
-                  No hay observaciones ni bloqueos abiertos para este ciclo.
-                </div>
-              ) : (
-                <div className="mt-4 fni-data-table-shell">
-                  <div className="fni-data-table-scroll">
-                    <table className="fni-data-table">
-                      <thead className="bg-slate-50">
-                        <tr className="text-left text-sm text-slate-600">
-                          <th className="px-4 py-3 font-medium">Colegio</th>
-                          <th className="px-4 py-3 font-medium">Indicador</th>
-                          <th className="px-4 py-3 font-medium">Estado</th>
-                          <th className="px-4 py-3 font-medium">Detalle</th>
-                          <th className="px-4 py-3 font-medium">Actualizado</th>
-                          <th className="px-4 py-3 font-medium">Acción</th>
-                        </tr>
-                      </thead>
-
-                      <tbody className="divide-y divide-slate-200 bg-white">
-                        {issues.map((issue) => (
-                          <tr key={`${issue.schoolId}-${issue.indicatorId}`} className="text-sm text-slate-700">
-                            <td className="px-4 py-3">
-                              <div className="font-medium text-slate-900">
-                                {normalizeSchoolName(normalizeSchoolCode(issue.schoolCode), issue.schoolName)}
-                              </div>
-                              <div className="text-xs text-slate-500">{normalizeSchoolCode(issue.schoolCode)}</div>
-                            </td>
-
-                            <td className="px-4 py-3">
-                              <div className="font-medium text-slate-900">{issue.indicatorCode}</div>
-                              <div className="text-xs text-slate-500">{issue.indicatorName}</div>
-                            </td>
-
-                            <td className="px-4 py-3">
-                              <MiniBadge tone={issue.reviewStatus === "bloqueado" ? "rose" : "amber"}>
-                                {issue.reviewStatus === "bloqueado" ? "Bloqueado" : "Observado"}
-                              </MiniBadge>
-                            </td>
-
-                            <td className="px-4 py-3 break-words">{issue.detail}</td>
-                            <td className="px-4 py-3 text-slate-500">{formatRelative(issue.reviewedAt)}</td>
-
-                            <td className="px-4 py-3">
-                              <Link
-                                to={issueLink(cycle.id, issue)}
-                                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
-                              >
-                                Revisar
-                              </Link>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">Avance por colegio</h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Comparativa real para detectar rezagos y priorizar seguimiento.
-                </p>
-              </div>
-
-              <Link
-                to={`${ROUTES.foundation.schools}?cycleId=${encodeURIComponent(cycleId)}`}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
-              >
-                Abrir colegios
+              <Link to={ROUTES.foundation.schools + "?cycleId=" + encodeURIComponent(cycle.id)} className="fni-toolbar-button min-h-11 shrink-0">
+                Ver todos los colegios
               </Link>
             </div>
-
-            <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
-              {[...schools]
-                .sort((left, right) => left.completionPct - right.completionPct)
-                .map((school) => {
-                  const schoolCode = normalizeSchoolCode(school.code);
-                  const displayName = normalizeSchoolName(schoolCode, school.name);
-
-                  return (
-                    <div key={school.id} className="rounded-xl border border-slate-200 p-4">
-                      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                        <div>
-                          <div className="text-sm font-semibold text-slate-900">{displayName}</div>
-                          <div className="mt-1 text-xs text-slate-500">
-                            {schoolCode} / Última actividad {formatRelative(school.lastActivityAt)}
+            {attentionSchools.length === 0 ? (
+              <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">No hay colegios con tareas pendientes en este ciclo.</p>
+            ) : (
+              <>
+                <p className="mt-4 text-sm text-slate-600">Mostrando {Math.min(5, attentionSchools.length)} de {attentionSchools.length} colegios con pendientes.</p>
+                <ul className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200">
+                  {attentionSchools.slice(0, 5).map((school) => {
+                    const schoolCode = normalizeSchoolCode(school.code);
+                    const displayName = normalizeSchoolName(schoolCode, school.name);
+                    const reason = attentionReason(school);
+                    return (
+                      <li key={school.id} className="grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                        <div className="grid min-w-0 grid-cols-[56px_minmax(0,1fr)] items-start gap-3">
+                          <SchoolLogo code={school.code} />
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold tracking-widest text-slate-500">{schoolCode}</div>
+                            <h3 className="mt-1 break-words text-base font-semibold leading-6 text-slate-900">{displayName}</h3>
+                            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                              <MiniBadge tone={reason.tone}>{reason.label}</MiniBadge>
+                              {(school.submitted || reason.label !== "Sin envío") && <span className="text-xs text-slate-500">
+                                {!school.submitted ? "Sin envío" : school.lastActivityAt ? "Actividad: " + formatRelative(school.lastActivityAt) : "Formulario enviado"}
+                              </span>}
+                            </div>
                           </div>
                         </div>
-
-                        <div className="flex flex-wrap gap-2">
-                          {school.blockingCount > 0 && (
-                            <MiniBadge tone="rose">Bloqueados: {school.blockingCount}</MiniBadge>
-                          )}
-                          {school.observedCount > 0 && (
-                            <MiniBadge tone="amber">Observados: {school.observedCount}</MiniBadge>
-                          )}
-                          {school.pendingCount > 0 && (
-                            <MiniBadge tone="blue">En revisión: {school.pendingCount}</MiniBadge>
-                          )}
+                        <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 sm:flex">
+                          <Link to={schoolDocumentsLink(cycle.id, school.id)} className="fni-toolbar-button min-h-11">Documentos</Link>
+                          <Link to={schoolReviewLink(cycle.id, school.id)} className="fni-toolbar-button-primary min-h-11">Revisión</Link>
                         </div>
-                      </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </section>
 
-                      <div className="mt-4">
-                        <div className="mb-2 flex items-center justify-between text-xs text-slate-500">
-                          <span>Avance</span>
-                          <span>{school.completionPct}%</span>
-                        </div>
-
-                        <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className={`h-full rounded-full transition-all ${barTone(school.completionPct)}`}
-                            style={{ width: `${school.completionPct}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+          <section aria-labelledby="open-reviews-title" className="fni-data-panel">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 id="open-reviews-title" className="text-lg font-semibold text-slate-900">Observaciones y bloqueos</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-600">Indicadores que necesitan seguimiento de una revisión.</p>
+              </div>
+              <MiniBadge tone={issues.length > 0 ? "amber" : "slate"}>
+                {issues.length} {issues.length === 1 ? "hallazgo abierto" : "hallazgos abiertos"}
+              </MiniBadge>
             </div>
-          </div>
+            {issues.length === 0 ? (
+              <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">No hay observaciones ni bloqueos abiertos para este ciclo.</p>
+            ) : (
+              <ul className="mt-4 divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200">
+                {issues.map((issue) => (
+                  <li key={issue.schoolId + "-" + issue.indicatorId} className="grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <MiniBadge tone={issue.reviewStatus === "bloqueado" ? "rose" : "amber"}>{issue.reviewStatus === "bloqueado" ? "Bloqueado" : "Observado"}</MiniBadge>
+                        <span className="text-xs text-slate-500">{formatRelative(issue.reviewedAt)}</span>
+                      </div>
+                      <h3 className="mt-2 break-words text-base font-semibold leading-6 text-slate-900">{issue.indicatorName}</h3>
+                      <p className="mt-1 break-words text-sm text-slate-600">
+                        {normalizeSchoolName(normalizeSchoolCode(issue.schoolCode), issue.schoolName)} · {issue.indicatorCode}
+                      </p>
+                      {issue.detail && <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{issue.detail}</p>}
+                    </div>
+                    <Link to={issueLink(cycle.id, issue)} className="fni-toolbar-button min-h-11">Revisar indicador</Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <details
+            ref={cycleSettingsRef}
+            open={cycleSettingsOpen}
+            onToggle={(event) => setCycleSettingsOpen(event.currentTarget.open)}
+            className="fni-data-panel group scroll-mt-[calc(var(--fni-header-height,73px)+16px)]"
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-4 [&::-webkit-details-marker]:hidden">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Configuración del ciclo</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  {cycleMode === "create" ? "Completa los datos del nuevo ciclo." : `Nombre, fechas y cierre de ${cycle.name}.`}
+                </p>
+              </div>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5 shrink-0 text-slate-600 transition-transform group-open:rotate-180">
+                <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </summary>
+            <div className="mt-5 border-t border-slate-100 pt-5">
+              <p className="text-sm leading-6 text-slate-600">
+                Fundación y administración pueden crear, editar y cerrar ciclos abiertos.
+                Solo el administrador de plataforma puede reabrirlos.
+              </p>
+              {cycleActionError && (
+                <div role="alert" className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+                  {cycleActionError}
+                </div>
+              )}
+
+              {cycleActionNotice && (
+                <div role="status" className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+                  {cycleActionNotice}
+                </div>
+              )}
+
+              <div className="mt-4 grid grid-cols-1 gap-4">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div>
+                    <label htmlFor="management-cycle-id" className="fni-field-label">Id del ciclo</label>
+                    <input
+                      id="management-cycle-id"
+                      value={cycleForm.id}
+                      disabled={cycleMode === "edit" || isCycleBusy}
+                      onChange={(event) => onCycleFormChange({ id: event.target.value })}
+                      className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
+                        cycleMode === "edit" || isCycleBusy
+                          ? "cursor-not-allowed bg-slate-100 text-slate-500"
+                          : "bg-white"
+                      }`}
+                      placeholder="2027"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="management-cycle-name" className="fni-field-label">Nombre visible</label>
+                    <input
+                      id="management-cycle-name"
+                      value={cycleForm.name}
+                      disabled={cycleFieldsDisabled}
+                      onChange={(event) => onCycleFormChange({ name: event.target.value })}
+                      className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
+                        cycleFieldsDisabled ? "cursor-not-allowed bg-slate-100 text-slate-500" : "bg-white"
+                      }`}
+                      placeholder="Ciclo 2027"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div>
+                    <label htmlFor="management-cycle-start" className="fni-field-label">Fecha de inicio</label>
+                    <input
+                      id="management-cycle-start"
+                      type="date"
+                      value={cycleForm.startsAt}
+                      disabled={cycleFieldsDisabled}
+                      onChange={(event) => onCycleFormChange({ startsAt: event.target.value })}
+                      className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
+                        cycleFieldsDisabled ? "cursor-not-allowed bg-slate-100 text-slate-500" : "bg-white"
+                      }`}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="management-cycle-end" className="fni-field-label">Fecha de término</label>
+                    <input
+                      id="management-cycle-end"
+                      type="date"
+                      value={cycleForm.endsAt}
+                      disabled={cycleFieldsDisabled}
+                      onChange={(event) => onCycleFormChange({ endsAt: event.target.value })}
+                      className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
+                        cycleFieldsDisabled ? "cursor-not-allowed bg-slate-100 text-slate-500" : "bg-white"
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {cycleMode === "edit" && cycle?.isClosed && (
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    {canReopenCycle
+                      ? "El ciclo está cerrado. Reábrelo para volver a editar su configuración y permitir nuevos cambios."
+                      : "El administrador de plataforma puede reabrir este ciclo para realizar correcciones."}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <button
+                    type="button"
+                    onClick={() => void onSaveCycle()}
+                    disabled={isCycleBusy || isClosedSelectedCycle}
+                    className={
+                      isCycleBusy || isClosedSelectedCycle
+                        ? "fni-toolbar-button opacity-70"
+                        : "fni-toolbar-button-primary"
+                    }
+                  >
+                    {cycleBusyAction === "create"
+                      ? "Abriendo ciclo..."
+                      : cycleBusyAction === "update"
+                      ? "Guardando..."
+                      : cycleMode === "create"
+                      ? "Crear ciclo"
+                      : cycle?.isClosed
+                      ? "Ciclo cerrado"
+                      : "Guardar configuración"}
+                  </button>
+
+                  {cycleMode === "create" ? (
+                    <button
+                      type="button"
+                      onClick={restoreSelectedCycle}
+                      disabled={isCycleBusy}
+                      className="fni-toolbar-button"
+                    >
+                      Cancelar nuevo ciclo
+                    </button>
+                  ) : cycle?.isClosed ? (
+                    <button
+                      type="button"
+                      onClick={() => void onReopenCycle()}
+                      disabled={isCycleBusy || !canReopenCycle}
+                      className="fni-toolbar-button"
+                    >
+                      {cycleBusyAction === "reopen"
+                        ? "Reabriendo..."
+                        : canReopenCycle
+                        ? "Reabrir ciclo"
+                        : "Requiere administrador de plataforma"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => { setCycleActionError(null); setConfirmClose(true); }}
+                      disabled={isCycleBusy}
+                      className="fni-toolbar-button"
+                    >
+                      {cycleBusyAction === "close" ? "Cerrando..." : `Cerrar ${cycle?.name ?? "ciclo"}`}
+                    </button>
+                  )}
+
+                  <Link
+                    to={`${ROUTES.foundation.schools}?cycleId=${encodeURIComponent(cycleId)}`}
+                    className="fni-toolbar-button text-center"
+                  >
+                    Ver colegios
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </details>
         </>
       )}
+      {confirmClose && cycle && <ConfirmActionDialog title={`¿Cerrar ${cycle.name}?`}
+        description="Los colegios ya no podrán modificar sus respuestas ni documentos de este ciclo. Para corregirlo después, el administrador de plataforma deberá reabrirlo indicando un motivo."
+        confirmLabel="Cerrar ciclo" busy={cycleBusyAction === "close"} error={cycleActionError} onCancel={() => setConfirmClose(false)} onConfirm={() => void onCloseCycle()}>
+        <p className="rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">
+          Colegios sin envío: <strong>{summary.noSubmissionCount}</strong><br />
+          Indicadores pendientes de revisión: <strong>{summary.pendingReview}</strong>
+        </p>
+      </ConfirmActionDialog>}
     </div>
   );
 }
 
 export default function Dashboard() {
   const { user } = useResolvedAuthUser({ requireSession: true });
-  const mode: ManagementDashboardMode = hasRole(user, "ADMIN") ? "admin" : "foundation";
+  const mode: ManagementDashboardMode = isAdmin(user) ? "admin" : "foundation";
 
   return <ManagementDashboard mode={mode} />;
 }

@@ -1,4 +1,5 @@
-﻿import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { trapDocumentDialogFocus, useDocumentDialog } from "../shared/fni/useDocumentDialog";
 import { useNavigate } from "react-router-dom";
 
 import belenLogo from "../assets/belen-logo.png";
@@ -151,6 +152,15 @@ function Illustration() {
   );
 }
 
+function RecoveryDialog({ children, busy, onClose }: { children: ReactNode; busy: boolean; onClose: () => void }) {
+  const { dialog } = useDocumentDialog();
+  return <dialog ref={dialog} aria-labelledby="login-recovery-title" aria-describedby="login-recovery-description" aria-busy={busy}
+    onKeyDown={trapDocumentDialogFocus} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
+    className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto border-0 bg-transparent p-0 backdrop:bg-slate-950/55">
+    {children}
+  </dialog>;
+}
+
 export default function Login() {
   useEffect(() => {
     document.title = "FNI | Acceso";
@@ -225,12 +235,12 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.95),rgba(241,245,249,1)_44%,rgba(226,232,240,0.92)_100%)]">
+    <div className="fni-auth-page min-h-screen bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.95),rgba(241,245,249,1)_44%,rgba(226,232,240,0.92)_100%)]">
       <div className="fni-brand-ribbon h-4 w-full" />
 
       <div className="mx-auto max-w-6xl px-4 py-8 lg:px-8">
         <div className="grid gap-6 lg:min-h-[calc(100vh-5rem)] lg:grid-cols-[1.1fr_0.82fr] lg:items-stretch">
-          <section className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-white/80 p-6 shadow-[0_22px_60px_rgba(15,23,42,0.08)] backdrop-blur sm:p-8 lg:p-10">
+          <section className="relative hidden overflow-hidden rounded-[2rem] border border-white/70 bg-white/80 p-6 shadow-[0_22px_60px_rgba(15,23,42,0.08)] backdrop-blur sm:p-8 lg:block lg:p-10">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(37,99,235,0.08),transparent_26%),radial-gradient(circle_at_bottom_left,rgba(245,158,11,0.08),transparent_24%)]" />
 
             <div className="relative flex h-full flex-col">
@@ -246,9 +256,9 @@ export default function Login() {
                   <div className="text-[0.74rem] font-semibold uppercase tracking-[0.32em] text-blue-700">
                     Fortalecimiento Normativo Institucional
                   </div>
-                  <h1 className="mt-3 max-w-[10ch] text-[2.5rem] font-semibold leading-[0.95] tracking-tight text-slate-900 sm:text-[3.35rem]">
+                  <div className="mt-3 max-w-[10ch] text-[2.5rem] font-semibold leading-[0.95] tracking-tight text-slate-900 sm:text-[3.35rem]">
                     FNI
-                  </h1>
+                  </div>
                   <p className="mt-4 max-w-lg text-base leading-7 text-slate-600">
                     Acceso institucional para gestionar ciclos, formularios, documentos y revisiones según tu perfil.
                   </p>
@@ -280,7 +290,7 @@ export default function Login() {
 
               <div className="mt-6">
                 <div className="text-[0.74rem] font-semibold uppercase tracking-[0.28em] text-blue-700">Acceso de usuarios</div>
-                <div className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Ingresa a la plataforma</div>
+                <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Ingresa a la plataforma</h1>
                 <p className="mt-3 max-w-md text-sm leading-6 text-slate-600">
                   Usa tu correo institucional para entrar según tu perfil y seguir con el trabajo del ciclo.
                 </p>
@@ -288,13 +298,14 @@ export default function Login() {
 
               <form className="mt-8 grid gap-4" onSubmit={(event) => void onSubmit(event)} autoComplete="off">
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-700">Correo institucional</label>
+                  <label htmlFor="login-email" className="text-sm font-semibold text-slate-700">Correo institucional</label>
                   <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 transition focus-within:border-blue-200 focus-within:ring-4 focus-within:ring-blue-100">
                     <span className="text-slate-400">
                       <IconEnvelope />
                     </span>
                     <input
                       name="login-email"
+                      id="login-email"
                       autoComplete="off"
                       inputMode="email"
                       spellCheck={false}
@@ -313,7 +324,7 @@ export default function Login() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-slate-700">Contraseña</label>
+                  <label htmlFor="login-password" className="text-sm font-semibold text-slate-700">Contraseña</label>
                   <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 transition focus-within:border-blue-200 focus-within:ring-4 focus-within:ring-blue-100">
                     <span className="text-slate-400">
                       <IconLock />
@@ -321,6 +332,7 @@ export default function Login() {
                     <input
                       type={showPassword ? "text" : "password"}
                       name="login-password"
+                      id="login-password"
                       autoComplete="new-password"
                       spellCheck={false}
                       readOnly={passwordLocked}
@@ -366,7 +378,7 @@ export default function Login() {
                 </div>
 
                 {error && (
-                  <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+                  <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
                 )}
 
                 <button
@@ -375,7 +387,6 @@ export default function Login() {
                   className="mt-1 inline-flex items-center justify-center gap-3 rounded-2xl bg-slate-900 px-5 py-3.5 text-sm font-semibold text-white shadow-[0_12px_24px_rgba(15,23,42,0.18)] transition hover:bg-slate-800 active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   <span>{submitting ? "Ingresando..." : "Ingresar"}</span>
-                  <span className="text-lg leading-none">→</span>
                 </button>
 
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs leading-5 text-slate-500">
@@ -384,30 +395,30 @@ export default function Login() {
               </form>
 
               {helpOpen && (
-                <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 px-4 py-8 backdrop-blur-sm">
+                <RecoveryDialog busy={helpSending} onClose={() => setHelpOpen(false)}>
                   <div className="w-full max-w-lg rounded-[2rem] border border-slate-200 bg-white p-6 shadow-[0_28px_80px_rgba(15,23,42,0.25)]">
                     <div className="text-[0.74rem] font-semibold uppercase tracking-[0.28em] text-blue-700">
                       Soporte de acceso
                     </div>
-                    <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+                    <h2 id="login-recovery-title" className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
                       Solicitar recuperación de contraseña
                     </h2>
-                    <p className="mt-3 text-sm leading-6 text-slate-600">
+                    <p id="login-recovery-description" className="mt-3 text-sm leading-6 text-slate-600">
                       La recuperación la gestiona el equipo de administración. Cuéntanos brevemente qué pasó y
                       dejaremos tu solicitud registrada.
                     </p>
 
                     <div className="mt-5 space-y-4">
                       <div className="space-y-2">
-                        <label className="text-sm font-semibold text-slate-700">Correo institucional</label>
+                        <div className="text-sm font-semibold text-slate-700">Correo institucional</div>
                         <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
                           {email || "usuario@beleneduca.cl"}
                         </div>
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-sm font-semibold text-slate-700">Detalle opcional</label>
-                        <textarea
+                        <label htmlFor="ui-login-field-1" className="text-sm font-semibold text-slate-700">Detalle opcional</label>
+                        <textarea id="ui-login-field-1"
                           className="min-h-28 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-200 focus:ring-4 focus:ring-blue-100"
                           value={helpMessage}
                           onChange={(event) => setHelpMessage(event.target.value)}
@@ -434,7 +445,7 @@ export default function Login() {
                       </button>
                     </div>
                     {helpStatus && (
-                      <div
+                      <div role={helpStatusTone === "error" ? "alert" : "status"}
                         className={`mt-4 rounded-2xl border px-4 py-3 text-sm ${
                           helpStatusTone === "success"
                             ? "border-emerald-200 bg-emerald-50 text-emerald-700"
@@ -445,7 +456,7 @@ export default function Login() {
                       </div>
                     )}
                   </div>
-                </div>
+                </RecoveryDialog>
               )}
             </div>
           </section>

@@ -11,6 +11,22 @@ export type UploadedPdf = {
   dataUrl?: string | null;
   downloadUrl?: string | null;
   uploadedAt: string;
+  source?: "cycle" | "permanent";
+  permanentDocumentId?: string | null;
+};
+
+export type PermanentDocument = UploadedPdf & {
+  id: string;
+  category: string;
+  supersedesId: string | null;
+  isCurrent: boolean;
+};
+
+export type DocumentRequirement = {
+  notApplicable: boolean;
+  reason: string;
+  updatedAt: string | null;
+  updatedByName: string | null;
 };
 
 export type IndicatorResponse = {
@@ -18,7 +34,9 @@ export type IndicatorResponse = {
   documentRef: string;
   comments: string;
   file?: UploadedPdf | null;
+  files?: UploadedPdf[];
   updatedAt: string | null;
+  documentRequirement?: DocumentRequirement;
 };
 
 export type ReviewStatus = "pendiente" | "aprobado" | "observado" | "bloqueado";
@@ -60,9 +78,17 @@ export function defaultIndicatorResponse(): IndicatorResponse {
     answers: {},
     documentRef: "",
     comments: "",
-    file: null,
+    files: [],
     updatedAt: null,
   };
+}
+
+export function getIndicatorFiles(response?: IndicatorResponse | null): UploadedPdf[] {
+  return response?.files ?? (response?.file ? [response.file] : []);
+}
+
+export function getDocumentRequirement(response?: IndicatorResponse | null): DocumentRequirement {
+  return response?.documentRequirement ?? { notApplicable: false, reason: "", updatedAt: null, updatedByName: null };
 }
 
 export function defaultIndicatorReview(): IndicatorReview {

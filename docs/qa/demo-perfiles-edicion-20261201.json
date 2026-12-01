@@ -1,0 +1,53 @@
+{
+  "id": "UX-DEMO-PERFILES-20261201",
+  "date": "2026-12-01",
+  "environment": "Demostración local JSON, 127.0.0.1:4318",
+  "productionDeployed": false,
+  "tests": { "jsonAndUnit": 92, "postgresql": 60, "passed": 152, "failed": 0 },
+  "checks": { "lint": "passed", "typescript": "passed", "build": "passed", "diffWhitespace": "passed", "dockerImageBuild": "not_run" },
+  "authorization": {
+    "actor": "PLATFORM_ADMIN",
+    "allRequired": ["NODE_ENV distinto de production", "FNI_DEMO_MODE=true", "FNI_DEMO_PROFILE_EDIT=true", "FNI_API_STORAGE=json", "FNI_API_HOST=127.0.0.1"],
+    "operations": "Solo métodos y rutas de formularios/documentos de la política compartida; se aplican además los permisos de negocio del rol y colegio.",
+    "productionAndPrismaRejectEditing": true,
+    "crossSchoolWriteRejected": true,
+    "crossSchoolPdfRejected": true,
+    "credentialsAccountsRecoveryAndCycleAdministrationBlocked": true,
+    "forgedAmbiguousParametersRejected": true,
+    "auditUsesActualActor": true,
+    "ownerPreviewChangesExcludedFromSchoolWork": true
+  },
+  "browser": {
+    "method": "Recorrido con controles visibles de la demo, sin inyectar estado",
+    "owner": "ebravo@outlook.cl",
+    "preview": "Colegio / CACE",
+    "defaultCheckboxUnchecked": true,
+    "enabledBanner": "Demo · Edición habilitada",
+    "responsibleVisible": "Emanuel Bravo",
+    "pdf": "Prueba de edición de perfil - ficticio.pdf",
+    "scope": "CACE / 2026 / REX de Reconocimiento Oficial sus modificaciones",
+    "upload": "Confirmación Documento subido correctamente, nombre original y enlace al PDF",
+    "trash": "Eliminar, ver en Papelera, Restaurar, confirmar retorno al indicador, eliminar recuperablemente al terminar",
+    "auditInspected": "DOCUMENT_UPLOADED, DOCUMENT_DELETED y DOCUMENT_RESTORED: actor real de Plataforma y profilePreview COLEGIO/sch_1/allowChanges=true",
+    "modeSwitch": "Cambiar vista, desmarcar la opción y Abrir vista vuelve a Solo lectura; Volver a mi perfil recupera Plataforma",
+    "smallScreen": { "viewportWidth": 320, "documentClientWidth": 305, "documentScrollWidth": 305, "dialogLabelsVisible": true, "viewportReset": true },
+    "finalConsoleErrorsObserved": 0,
+    "finalState": "Plataforma, sin vista simulada ni diálogos ni selección; opción nuevamente desmarcada. Frase de Mi panel comprobada tras compilación."
+  },
+  "preservation": {
+    "originalCycleAttachmentsRemain": 4,
+    "auxiliaryPdfFinalState": "Papelera recuperable; no eliminación permanente",
+    "presentationExamplesNotPreloaded": 9,
+    "finalLauncherPreparation": "13 archivos de datos/notas comparados antes/después, excluyendo solo la fecha operativa del almacenamiento. Historial/sesiones y su copia de integridad cambian por el ensayo y no se borran."
+  },
+  "presentation": {
+    "guidePages": 4,
+    "renderedAndInspected": [1, 2, 3, 4],
+    "desktopUpdated": ["Guia para presentar FNI.pdf", "Guion para presentar FNI.txt"],
+    "desktopMatchingFiles": 13,
+    "previousGuideAndRunbookCopiedToWorkspaceArchive": true,
+    "shortcutsUnchanged": true
+  },
+  "screenshots": ["fni-demo-edicion-perfil.jpg", "fni-demo-edicion-opcion.jpg"],
+  "limits": ["No gestión de cuentas ni contraseñas desde la vista de prueba", "Gestión de cuentas sigue sin guardado en JSON", "Imagen Docker revisada en código, sin construcción ni despliegue", "Validación con Fundación y evaluación completa de accesibilidad pendientes", "Plan original de Documentos: 12 de 14; producción pendiente"]
+}

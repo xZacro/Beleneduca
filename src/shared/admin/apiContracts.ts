@@ -86,3 +86,15 @@ export type AdminAuditEventDto = {
   actorRoles: Role[];
   meta: Record<string, unknown> | null;
 };
+
+export type ActivitySignal = { id: string; rule: string; title: string; actorName: string; actorEmail: string; at: string; from: string; count: number; schools: string[]; action: string; threshold: number; windowMinutes: number };
+export type ActivityReport = {
+  demonstration?: boolean;
+  items: AdminAuditEventDto[]; total: number; page: number; pageSize: number; pageCount: number;
+  summary: { total: number; downloads: number; views: number; deletions: number; uploads: number; denied: number; unavailable: number };
+  schoolActivity: Array<{ schoolId: string; lastAction: AdminAuditEventDto; actionCount: number; uploads: number }>;
+  signals: ActivitySignal[];
+  range: { from: string; to: string; timeZone: string };
+  health: { localIntegrity: boolean; storageHealthy: boolean; lastFailureAt: string | null; protectedEntries?: number; externalBackupVerified: boolean };
+};
+export type AccessRecoveryRequest = { id: string; requesterEmail: string; at: string };

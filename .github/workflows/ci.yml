@@ -30,6 +30,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Generate Prisma client
+        run: npm run db:generate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/fni_portal?schema=public
+
       - name: Lint
         run: npm run lint
 
@@ -75,8 +80,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Push Prisma schema
-        run: npm run db:push
+      - name: Apply Prisma migrations
+        run: npm run db:deploy
 
       - name: Generate Prisma client
         run: npm run db:generate
@@ -86,3 +91,24 @@ jobs:
 
       - name: Prisma API smoke tests
         run: npm run test:api:prisma
+
+      - name: Build production image
+        run: docker build --tag fni-production-check .
+
+      - name: Check production image with PostgreSQL
+        run: |
+          docker run -d --name fni-production-check --network host \
+            -e DATABASE_URL -e FNI_API_STORAGE=prisma \
+            -e FNI_API_HOST=127.0.0.1 -e FNI_API_PORT=4100 \
+            fni-production-check
+          trap 'docker logs fni-production-check; docker rm --force fni-production-check' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:4100/api/ready; then break; fi
+            sleep 2
+          done
+          curl --fail http://127.0.0.1:4100/api/ready
+          curl --silent --fail http://127.0.0.1:4100/login >/dev/null
+          docker exec fni-production-check node --input-type=module -e '
+            import { getNewPasswordError, PASSWORD_MIN_LENGTH } from "./src/shared/security/passwordPolicy.mjs";
+            if (PASSWORD_MIN_LENGTH !== 12 || getNewPasswordError("nube faroles") !== null || !getNewPasswordError("b9X2k7m4P6r")) process.exit(1);
+          '

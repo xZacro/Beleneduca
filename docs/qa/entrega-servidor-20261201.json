@@ -1,0 +1,45 @@
+{
+  "id": "ENTREGA-FNI-20261201",
+  "date": "2026-12-01",
+  "minimum": 12,
+  "maximum": 128,
+  "compositionRequired": false,
+  "existingPasswordsChanged": false,
+  "mfaEnabled": false,
+  "verification": {
+    "jsonUnit": 104,
+    "prisma": 60,
+    "failed": 0,
+    "lint": "passed",
+    "typescript": "passed",
+    "build": "passed",
+    "scriptFailureScenarios": 6,
+    "docker": "not installed; image build pending on server",
+    "preservedDemoFiles": 19
+  },
+  "browser": {
+    "minimum": 12,
+    "createUserHelp": true,
+    "securityHelp": true,
+    "emptySubmitMessage": "La nueva contraseña debe tener al menos 12 caracteres.",
+    "credentialsChanged": false,
+    "screenshot": "C:/Users/tokyotech/.codex/visualizations/2026/11/08/01a1bbb1-f415-7522-b3f9-c50c408469d3/fni-password-minimo-12.jpg",
+    "consoleErrors": []
+  },
+  "sourceIndexSha256": "12b1f1600c72fae4714b1cc054feedf05be8bc73f5f47923df321900065ccbd2",
+  "release": {
+    "guide": "docs/entrega-servidor-20261201.md",
+    "generator": "scripts/ops/preparar-entrega.mjs",
+    "publisher": "scripts/ops/publicar-version.sh",
+    "artifactManifest": "entregas/<version>/manifest.json",
+    "uploaded": false,
+    "deployed": false,
+    "publicRepositoryUpdated": false
+  },
+  "pending": [
+    "Image build and readiness in VPS",
+    "Production migration and checks",
+    "External backup and full restore rehearsal",
+    "Human and assistive-technology validation"
+  ]
+}

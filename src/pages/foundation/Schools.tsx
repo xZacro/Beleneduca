@@ -1,8 +1,10 @@
+import MetricCard from "../../shared/ui/MetricCard";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getFniRepository } from "../../shared/fni/repository";
 import type { FoundationReviewStatus, FoundationSchoolRow } from "../../shared/fni/schools";
 import { normalizeSchoolCode, normalizeSchoolName } from "../../shared/fni/schools";
+import SchoolLogo from "../../shared/fni/SchoolLogo";
 import { useCycleOptions } from "../../shared/useCycleOptions";
 
 type ReviewStatus = FoundationReviewStatus;
@@ -76,45 +78,9 @@ function Chip({ children, tone = "default" }: { children: React.ReactNode; tone?
 
 type StatTone = "blue" | "amber" | "rose" | "emerald" | "indigo";
 
-const STAT_TONES: Record<StatTone, string> = {
-  blue: "border-sky-200 bg-sky-50/60",
-  amber: "border-amber-200 bg-amber-50/60",
-  rose: "border-rose-200 bg-rose-50/60",
-  emerald: "border-emerald-200 bg-emerald-50/60",
-  indigo: "border-indigo-200 bg-indigo-50/60",
-};
 
-const STAT_ACCENTS: Record<StatTone, string> = {
-  blue: "bg-sky-500",
-  amber: "bg-amber-500",
-  rose: "bg-rose-500",
-  emerald: "bg-emerald-500",
-  indigo: "bg-indigo-500",
-};
-
-function StatCard({
-  label,
-  value,
-  hint,
-  tone = "blue",
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  tone?: StatTone;
-}) {
-  return (
-    <div className={`fni-metric-card border-t-4 ${STAT_TONES[tone]} bg-white`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-slate-500">{label}</div>
-          <div className="mt-2 text-[2.35rem] font-semibold leading-none tracking-tight text-slate-900">{value}</div>
-          {hint && <div className="mt-2 text-sm text-slate-600">{hint}</div>}
-        </div>
-        <div className={`mt-1 h-2.5 w-10 rounded-full ${STAT_ACCENTS[tone]}`} />
-      </div>
-    </div>
-  );
+function StatCard({ label, value, hint, tone = "blue" }: { label: string; value: string; hint?: string; tone?: StatTone }) {
+  return <MetricCard title={label} value={value} subtitle={hint} tone={tone} />;
 }
 
 export default function FoundationSchoolsPage() {
@@ -266,7 +232,7 @@ export default function FoundationSchoolsPage() {
             onClick={load}
             className="fni-toolbar-button"
           >
-            Refrescar
+            Actualizar
           </button>
         </div>
       </div>
@@ -284,8 +250,8 @@ export default function FoundationSchoolsPage() {
     <div className="fni-data-panel p-4">
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-4">
-            <label className="fni-field-label">Buscar</label>
-            <input
+            <label htmlFor="ui-schools-field-1" className="fni-field-label">Buscar</label>
+            <input id="ui-schools-field-1"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Código, nombre, encargado..."
@@ -294,8 +260,8 @@ export default function FoundationSchoolsPage() {
           </div>
 
           <div className="lg:col-span-2">
-            <label className="fni-field-label">Estado</label>
-            <select
+            <label htmlFor="ui-schools-field-2" className="fni-field-label">Estado</label>
+            <select id="ui-schools-field-2"
               value={status}
               onChange={(e) => setStatus(e.target.value as ReviewStatus | "ALL")}
               className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium"
@@ -310,8 +276,8 @@ export default function FoundationSchoolsPage() {
           </div>
 
           <div className="lg:col-span-2">
-            <label className="fni-field-label">Completitud</label>
-            <select
+            <label htmlFor="ui-schools-field-3" className="fni-field-label">Completitud</label>
+            <select id="ui-schools-field-3"
               value={bucket}
               onChange={(e) =>
                 setBucket(e.target.value as "ALL" | "0-25" | "26-50" | "51-75" | "76-100")
@@ -327,8 +293,8 @@ export default function FoundationSchoolsPage() {
           </div>
 
           <div className="lg:col-span-2">
-            <label className="fni-field-label">Orden</label>
-            <select
+            <label htmlFor="ui-schools-field-4" className="fni-field-label">Orden</label>
+            <select id="ui-schools-field-4"
               value={sort}
               onChange={(e) => setSort(e.target.value as SortKey)}
               className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium"
@@ -341,7 +307,7 @@ export default function FoundationSchoolsPage() {
           </div>
 
           <div className="lg:col-span-2">
-            <label className="fni-field-label">Opciones</label>
+            <div className="fni-field-label">Opciones</div>
             <label className="mt-2 flex items-center gap-2 text-sm text-slate-700">
               <input
                 type="checkbox"
@@ -379,23 +345,27 @@ export default function FoundationSchoolsPage() {
                   key={s.id}
                   className="flex h-full flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                 >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
+              <div className="grid grid-cols-[56px_minmax(0,1fr)] items-start gap-x-3 gap-y-2">
+                <SchoolLogo code={s.code} className="sm:row-span-2" />
+                <div className="flex min-w-0 items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <div className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{normalizeSchoolCode(s.code)}</div>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${STATUS_BADGE[s.status]}`}>
+                    <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${STATUS_BADGE[s.status]}`}>
                       {STATUS_LABEL[s.status]}
                     </span>
                   </div>
-                  <div className="mt-2 text-lg font-semibold leading-tight text-slate-900">{buildSchoolDisplayName(s)}</div>
-                  <div className="mt-1 text-xs text-slate-500">
-                    Última actividad: {fmtAgo(s.lastActivityAt)}
+
+                  <div className="shrink-0 text-right">
+                    <div className="text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-slate-500">Ciclo</div>
+                    <div className="mt-1 text-lg font-semibold text-slate-900">{s.cycleId}</div>
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <div className="text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-slate-500">Ciclo</div>
-                  <div className="mt-1 text-lg font-semibold text-slate-900">{s.cycleId}</div>
+                <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2">
+                  <div className="break-words text-lg font-semibold leading-tight text-slate-900">{buildSchoolDisplayName(s)}</div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    Última actividad: {fmtAgo(s.lastActivityAt)}
+                  </div>
                 </div>
               </div>
 
@@ -413,13 +383,13 @@ export default function FoundationSchoolsPage() {
               <div className="mt-5 grid grid-cols-1 gap-2">
                 <Link
                   to={`/foundation/schools/${encodeURIComponent(s.id)}/documents${cycleQuery}&schoolLabel=${encodeURIComponent(buildSchoolLabel(s))}`}
-                  className="fni-toolbar-button justify-center"
+                  className="fni-toolbar-button min-h-11 w-full text-center"
                 >
                   Documentos
                 </Link>
                 <Link
                   to={`/foundation/schools/${encodeURIComponent(s.id)}/review${cycleQuery}&schoolLabel=${encodeURIComponent(buildSchoolLabel(s))}`}
-                  className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+                  className="fni-toolbar-button-primary min-h-11 w-full text-center"
                 >
                   Revisión
                 </Link>
@@ -441,17 +411,17 @@ export default function FoundationSchoolsPage() {
 
       {!loading && !err && view === "table" && (
         <div className="fni-data-table-shell">
-          <div className="fni-data-table-scroll">
+          <div role="region" aria-label="Tabla: colegios" tabIndex={0} className="fni-data-table-scroll">
             <table className="fni-data-table">
               <thead className="bg-slate-50 text-slate-700">
                 <tr>
-                  <th className="px-4 py-3 text-left font-medium">Colegio</th>
-                  <th className="px-4 py-3 text-left font-medium">Estado</th>
-                  <th className="px-4 py-3 text-left font-medium">Completitud</th>
-                  <th className="px-4 py-3 text-left font-medium">Pendientes</th>
-                  <th className="px-4 py-3 text-left font-medium">Riesgos</th>
-                  <th className="px-4 py-3 text-left font-medium">Última actividad</th>
-                  <th className="px-4 py-3 text-right font-medium">Acciones</th>
+                  <th scope="col" className="px-4 py-3 text-left font-medium">Colegio</th>
+                  <th scope="col" className="px-4 py-3 text-left font-medium">Estado</th>
+                  <th scope="col" className="px-4 py-3 text-left font-medium">Completitud</th>
+                  <th scope="col" className="px-4 py-3 text-left font-medium">Pendientes</th>
+                  <th scope="col" className="px-4 py-3 text-left font-medium">Riesgos</th>
+                  <th scope="col" className="px-4 py-3 text-left font-medium">Última actividad</th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -485,13 +455,13 @@ export default function FoundationSchoolsPage() {
                       <div className="grid grid-cols-2 gap-2">
                         <Link
                           to={`/foundation/schools/${encodeURIComponent(s.id)}/documents${cycleQuery}&schoolLabel=${encodeURIComponent(buildSchoolLabel(s))}`}
-                          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 hover:bg-slate-50"
+                          className="fni-toolbar-button min-h-11 w-full text-center text-xs"
                         >
                           Documentos
                         </Link>
                         <Link
                           to={`/foundation/schools/${encodeURIComponent(s.id)}/review${cycleQuery}&schoolLabel=${encodeURIComponent(buildSchoolLabel(s))}`}
-                          className="rounded-lg bg-slate-900 px-3 py-2 text-xs text-white"
+                          className="fni-toolbar-button-primary min-h-11 w-full text-center text-xs"
                         >
                           Revisión
                         </Link>
