@@ -2,14 +2,36 @@
 
 La versión acumula las mejoras revisadas de documentos, perfiles, actividad y seguridad. La decisión final de contraseña es **mínimo 12 y máximo 128 caracteres**, sin composición obligatoria. La interfaz muestra el mínimo; se conservan acceso y claves existentes. El segundo factor sigue pendiente y no se simula en producción. La decisión de 12 se registra como ajuste de facilidad de uso, inferior a la referencia de contraseña sin segundo factor, en [Seguridad y privacidad](seguridad-privacidad.md).
 
-## Preparar un paquete local
+## Flujo aprobado: Git y terminal de Hostinger
+
+El usuario confirma el 1 de diciembre de 2026 que Belén ya aprobó los cambios y solicita recibirlos mediante Git para ejecutar solo comandos en la terminal. Este es el camino principal; el paquete local queda como alternativa opcional.
+
+La versión se integra con `main`, conservando el ajuste de nombres de PDF ya publicado. Antes de integrarla se comprueban la aplicación, las API JSON/PostgreSQL y la imagen de producción en CI. Los datos, `.env`, respaldos, ensayos persistidos de demo e informes internos permanecen excluidos.
+
+Una vez publicada la revisión aprobada en `origin/main`, ejecutar en **Consola web de Hostinger**:
+
+```bash
+cd /root/Beleneduca && git pull --ff-only origin main && bash scripts/ops/publicar-version.sh "$(git rev-parse HEAD)"
+```
+
+El avance debe ser directo y la carpeta no debe tener cambios locales. Si no puede avanzar, se detiene; no usar `reset --hard`, semillas ni borrado de volúmenes. El script comprueba la revisión recibida, construye las imágenes, respalda, aplica migraciones y verifica la app como se detalla debajo. No se necesita enviar ZIP ni archivos desde el computador.
+
+Para una comprobación previa sin pausar/publicar, después de recibir el código se puede ejecutar:
+
+```bash
+bash scripts/ops/publicar-version.sh --check "$(git rev-parse HEAD)"
+```
+
+La aprobación institucional está registrada; los resultados del despliegue y la comprobación con los datos reales se registrarán después de ejecutar el comando en el VPS.
+
+## Alternativa opcional: preparar un paquete local
 
 1. Completar lint, compilación, pruebas JSON y PostgreSQL en datos temporales; registrar resultados en QA 54.
 2. Guardar la versión revisada en una rama local. No incluir `.env`, datos, notas de demo, respaldos ni informes internos de privacidad; están excluidos.
 3. Con la carpeta de trabajo limpia, ejecutar `npm run ops:prepare-release`.
 4. El generador crea una carpeta en `entregas/` con el paquete Git, SHA-256/revisión fija, un acceso para enviarlo por SSH y un archivo LEEME con comandos exactos. Comprueba el paquete con Git antes de entregarlo. La carpeta está excluida de Git y Docker.
 
-No se necesita publicar los cambios en el repositorio público para transferir este paquete al servidor propio. El paquete contiene código e historial de Git: conservarlo con acceso restringido. Su preparación no contacta ni cambia el VPS. Antes de volver al procedimiento basado en `git pull origin main`, sincronizar esta revisión con el repositorio; recibir un paquete local no actualiza la rama remota.
+El paquete permite transferir una revisión sin depender de una descarga de GitHub. Contiene código e historial de Git: conservarlo con acceso restringido. Su preparación no contacta ni cambia el VPS. Una revisión recibida solo por paquete debe sincronizarse con el repositorio antes de volver a usar `git pull origin main`.
 
 ## Recibir y publicar en la instalación existente
 
@@ -46,6 +68,6 @@ Orden del publicador:
 - Crear/cambiar/restablecer una clave de exactamente 12 caracteres solo en una cuenta de prueba autorizada; 11 debe rechazarse. No reutilizar las claves ficticias de las pruebas automáticas.
 - Registrar resultado, observaciones y aprobación institucional. Los puntos de validación humana y publicación del plan original no se marcan completos por preparar el paquete.
 
-## Límite de esta preparación
+## Límite de la comprobación local
 
-No hay Docker instalado en este computador. Las pruebas de publicación usan contenedores simulados; las migraciones y las API se prueban con PostgreSQL temporal real. La construcción y comprobación de la imagen en el VPS siguen siendo pasos de publicación. La copia externa y el ensayo de restauración de producción requieren coordinación con TI.
+No hay Docker instalado en este computador. Las pruebas locales del publicador usan contenedores simulados; las migraciones y las API se prueban con PostgreSQL temporal real. CI incluye construcción de la imagen y comprobación con PostgreSQL antes de integrarla. La construcción con configuración real y la comprobación final del VPS siguen siendo pasos de publicación. La copia externa y el ensayo de restauración de producción requieren coordinación con TI.

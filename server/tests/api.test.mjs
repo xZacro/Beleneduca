@@ -334,6 +334,7 @@ describe("API backend", { concurrency: 1 }, () => {
 
   test("documentos PDF se suben, descargan y eliminan individualmente", async () => {
     const school = await loginAs("ppontillo@beleneduca.cl");
+    const filename = 'Acta de difusión "aprobada" (2) 📄.PDF';
     const ref = "schoolId=sch_1&cycleId=2026";
     const indicatorId = "infraestructura-001";
     const submissionResponse = await school.request(`/api/fni/workspace/submission?${ref}`, {
@@ -345,7 +346,8 @@ describe("API backend", { concurrency: 1 }, () => {
     const pdfBuffer = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\n%%EOF");
     const formData = new FormData();
 
-    formData.set("file", new Blob([pdfBuffer], { type: "application/pdf" }), "evidencia-test.pdf");
+    formData.set("file", new Blob([pdfBuffer], { type: "application/pdf" }), filename);
+    formData.set("fileName", filename);
 
     const uploadResponse = await school.request(
       `/api/fni/documents/upload?${ref}&indicatorId=${indicatorId}`,
@@ -357,11 +359,12 @@ describe("API backend", { concurrency: 1 }, () => {
     assert.equal(uploadResponse.status, 200);
 
     const uploadedFile = await readJson(uploadResponse);
-    assert.equal(uploadedFile.name, "evidencia-test.pdf");
+    assert.equal(uploadedFile.name, filename);
     assert.equal(uploadedFile.type, "application/pdf");
     assert.ok(uploadedFile.id);
     assert.ok(uploadedFile.downloadUrl);
     formData.set("file", new Blob([pdfBuffer], { type: "application/pdf" }), "evidencia-adicional.pdf");
+    formData.set("fileName", "evidencia-adicional.pdf");
     const secondResponse = await school.request(`/api/fni/documents/upload?${ref}&indicatorId=${indicatorId}`, {
       method: "POST",
       body: formData,
@@ -375,13 +378,16 @@ describe("API backend", { concurrency: 1 }, () => {
     const workspaceAfterUpload = await readJson(workspaceAfterUploadResponse);
 
     assert.deepEqual(workspaceAfterUpload.responses[indicatorId].files.map((file) => file.id), [uploadedFile.id, second.id]);
+    assert.equal(workspaceAfterUpload.responses[indicatorId].files[0].name, filename);
 
     const downloadResponse = await school.request(
       `/api/fni/documents/${encodeURIComponent(uploadedFile.id)}/download`
     );
     assert.equal(downloadResponse.status, 200);
     assert.equal(downloadResponse.headers.get("content-type"), "application/pdf");
-    assert.match(downloadResponse.headers.get("content-disposition"), /^inline;/);
+    const disposition = downloadResponse.headers.get("content-disposition");
+    assert.match(disposition, /^inline; filename="[^"]+"; filename\*=UTF-8''/);
+    assert.equal(decodeURIComponent(disposition.split("filename*=UTF-8''")[1]), filename);
     assert.equal(downloadResponse.headers.get("cache-control"), "no-store");
     assert.equal(downloadResponse.headers.get("x-frame-options"), "SAMEORIGIN");
     assert.equal(downloadResponse.headers.get("content-security-policy"), "frame-ancestors 'self'");
@@ -390,7 +396,7 @@ describe("API backend", { concurrency: 1 }, () => {
     const attachmentResponse = await school.request(`${uploadedFile.downloadUrl}?download=true`);
     assert.equal(attachmentResponse.status, 200);
     assert.match(attachmentResponse.headers.get("content-disposition"), /^attachment;/);
-    assert.ok(attachmentResponse.headers.get("content-disposition").endsWith("filename*=UTF-8''evidencia-test.pdf"));
+    assert.equal(decodeURIComponent(attachmentResponse.headers.get("content-disposition").split("filename*=UTF-8''")[1]), filename);
     assert.equal(Buffer.from(await attachmentResponse.arrayBuffer()).compare(pdfBuffer), 0);
     const unauthenticatedDownload = await fetch(`${baseUrl}${uploadedFile.downloadUrl}?download=true`);
     assert.equal(unauthenticatedDownload.status, 401);

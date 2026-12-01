@@ -207,7 +207,7 @@ La entrega local del 30 de noviembre agrega `202611300002_activity_audit_indexes
 
 ## Monitoreo minimo recomendado
 
-La preparación específica de esta entrega acumulada está en [Entrega de servidor, 1 de diciembre de 2026](entrega-servidor-20261201.md). Incluye un paquete local verificable y `scripts/ops/publicar-version.sh`: construye antes de pausar, respalda la base y el volumen completo, aplica migraciones sin semillas y verifica disponibilidad. No usar el actualizador de ajustes pequeños para saltarse su bloqueo de cambios de esquema.
+La preparación específica de esta entrega acumulada está en [Entrega de servidor, 1 de diciembre de 2026](entrega-servidor-20261201.md). El camino aprobado es recibir `main` mediante Git y ejecutar `scripts/ops/publicar-version.sh`: construye antes de pausar, respalda la base y el volumen completo, aplica migraciones sin semillas y verifica disponibilidad. No usar el actualizador de ajustes pequeños para saltarse su bloqueo de cambios de esquema. El paquete local es una alternativa opcional.
 
 La opción Permitir cambios en esta demo es exclusivamente local: exige `NODE_ENV` distinto de production, JSON, escucha 127.0.0.1 y `FNI_DEMO_MODE=true`/`FNI_DEMO_PROFILE_EDIT=true`. No agregar esos indicadores al despliegue. `NODE_ENV=production` rechaza la edición desde otro perfil. La imagen incluye `src/shared/fni/profilePreviewPolicy.mjs` y `src/shared/security/passwordPolicy.mjs`, importados por el servidor, además de los esquemas compartidos. Estas copias se revisaron en código; la construcción y comprobación de la imagen final siguen formando parte de la entrega posterior. No hay migración nueva por esta opción.
 

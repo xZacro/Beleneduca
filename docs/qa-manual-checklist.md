@@ -983,3 +983,12 @@ Capturas: `fni-accesos-consistentes.jpg`, `fni-seguridad-politica.jpg` y `fni-pa
 - [ ] Completar validación con personas y ayudas de asistencia, copia externa y ensayo de restauración de producción. El plan original de Documentos conserva **12 de 14** puntos.
 
 Guía: [Entrega para servidor](entrega-servidor-20261201.md). Evidencia: [comprobaciones de preparación](qa/entrega-servidor-20261201.json); la revisión exacta del paquete está en `entregas/<versión>/manifest.json`. No se declara certificación ISO ni conformidad completa de seguridad/accesibilidad por estas pruebas.
+
+## 55. Aprobación de Belén y actualización mediante Git
+
+1 de diciembre de 2026. El usuario confirma expresamente que Belén aprobó los cambios y solicita recibirlos por Git para ejecutar los comandos desde Hostinger. Se registra esa aprobación y se adopta como flujo principal `git pull --ff-only origin main` seguido del publicador con respaldo y migraciones. El paquete local queda como alternativa, sin necesidad de enviarlo.
+
+- La integración conserva el cambio de nombres originales ya publicado en main. Las vistas y el manejo documental compartido de la entrega prevalecen sobre los formularios anteriores; las pruebas conservan los nombres con acentos, comillas y emoji tanto al recargar como al ver/descargar.
+- La comprobación de CI cubre lint, compilación, JSON, migraciones/PostgreSQL y ahora construcción de la imagen final con disponibilidad, acceso a /login y módulo de contraseña de 12 caracteres dentro del contenedor. Revisar los resultados de la revisión exacta antes de integrar en main.
+- El comando específico de esta entrega está en [la guía de servidor](entrega-servidor-20261201.md#flujo-aprobado-git-y-terminal-de-hostinger). El publicador no ejecuta semillas y conserva la base, el volumen de PDF y la imagen anterior en respaldo.
+- La aprobación institucional no equivale a haber ejecutado la actualización del VPS ni a completar pruebas con ayudas de asistencia. Publicación/comprobación de producción, copia externa y ensayo de restauración se registrarán cuando se realicen.
