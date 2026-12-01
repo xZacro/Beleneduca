@@ -14,6 +14,7 @@ import { registerPermanentLinkCases } from "./permanent-link-cases.mjs";
 import { registerDocumentCatalogCases } from "./document-catalog-cases.mjs";
 import { registerProfilePreviewCases } from "./profile-preview-cases.mjs";
 import { registerPasswordSecurityCases } from "./password-security-cases.mjs";
+import { registerConsoleRecoveryCases } from "./console-recovery-cases.mjs";
 import { registerDocumentAuditCases } from "./document-audit-cases.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -665,4 +666,5 @@ describe("API backend Prisma smoke", { concurrency: 1 }, () => {
   registerProfilePreviewCases({ loginAs, readJson, getBaseUrl: () => baseUrl });
   registerDocumentAuditCases({ loginAs, readJson, getBaseUrl: () => baseUrl, getDataDir: () => testDataDir, storageMode: "prisma", getLogs: () => capturedLogs });
   registerPasswordSecurityCases({ loginAs, readJson, getBaseUrl: () => baseUrl, storageMode: "prisma" });
+  registerConsoleRecoveryCases({ loginAs });
 });
