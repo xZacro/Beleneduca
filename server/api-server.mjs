@@ -3,6 +3,7 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { access, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { PasswordPolicyError } from "./fni-password-policy.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,15 +21,23 @@ import {
   recordHeartbeat,
   touchSession,
 } from "./fni-auth.mjs";
-import { closeAuditStore, initAuditStore, recordAuditEvent } from "./fni-audit.mjs";
-import { defaultIndicatorResponse, isRecord, parseWorkspaceRef } from "./fni-domain.mjs";
+import { closeAuditStore, initAuditStore, recordAuditEvent, getAuditHealth } from "./fni-audit.mjs";
+import { closeActivityReader, queryActivity, recoveryRequests } from "./fni-activity.mjs";
+import { parseActivityQuery } from "./fni-activity-rules.mjs";
+import { createDocumentTransferAudit } from "./fni-document-transfer.mjs";
+import { isRecord, parseWorkspaceRef } from "./fni-domain.mjs";
 import {
   checkDocumentStoreReadiness,
-  deleteDocument,
+  deleteManagedPdf,
+  DocumentError,
   getDocumentMeta,
+  getLegacyDocumentId,
   initDocumentStore,
-  readDocument,
-  uploadDocumentFromRequest,
+  readEvidencePdf,
+  readManagedPdf,
+  readPdfUpload,
+  removeLegacyDocument,
+  writeManagedPdf,
 } from "./fni-documents.mjs";
 import {
   closeManagementProvider,
@@ -44,16 +53,28 @@ import {
 } from "./fni-management.mjs";
 import { createLogger, isRequestLoggingEnabled } from "./fni-logger.mjs";
 import { createStorage } from "./fni-storage.mjs";
+import { AuthorizationError, isAdmin, isPlatformAdmin } from "./fni-roles.mjs";
+import { assertArchiveSize, createDocumentArchive, parseDocumentSelection, parseEvidenceSelection } from "./fni-document-batches.mjs";
+import { documentTrashDays, isRecoverable } from "./fni-document-recovery.mjs";
+import { parseDocumentRequirement } from "./fni-document-requirements.mjs";
+import { assertCatalogDeletionPlan, filterDocumentCatalog, parseCatalogQuery } from "./fni-document-catalog.mjs";
+import { assertPermanentDeletionPlan } from "./fni-permanent-deletion.mjs";
+import { createProfilePreview, isDemoProfileEditingAvailable, isProfilePreviewRequestAllowed, parseProfilePreviewRequest, ProfilePreviewError, profilePreviewRules } from "./fni-profile-preview.mjs";
 
 // Entrada HTTP principal: primero resuelve infraestructura y luego enruta cada dominio.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.FNI_API_PORT ?? process.env.PORT ?? 4100);
+const HOST = process.env.FNI_API_HOST?.trim() || undefined;
 const SERVE_STATIC = String(process.env.FNI_SERVE_STATIC ?? "false").trim().toLowerCase() === "true";
 const STATIC_DIR = process.env.FNI_STATIC_DIR
   ? path.resolve(process.env.FNI_STATIC_DIR)
   : path.join(__dirname, "..", "dist");
 const storage = await createStorage();
 const logger = createLogger("api");
+const permanentCategories = JSON.parse(await readFile(
+  new URL("../src/shared/fni/schema/permanentDocumentCategories.json", import.meta.url),
+  "utf8"
+));
 
 const KNOWN_CLIENT_ERROR_MESSAGES = [
   "Debes enviar",
@@ -72,6 +93,7 @@ const KNOWN_CLIENT_ERROR_MESSAGES = [
   "No pudimos validar la sesion actual",
   "No puedes desactivar tu propio usuario",
   "Debe existir al menos un usuario Admin activo",
+  "Debe existir al menos un administrador de plataforma activo",
   "La contraseña",
   "La nueva contraseña",
   "Ya existe un ciclo",
@@ -121,11 +143,11 @@ function sendError(request, response, statusCode, message, extraHeaders = {}) {
   sendJson(request, response, statusCode, { message }, extraHeaders);
 }
 
-function sendPdf(request, response, file) {
+function sendPdf(request, response, file, download = false) {
   response.writeHead(200, {
     "Content-Type": file.meta.type,
     "Content-Length": String(file.buffer.length),
-    "Content-Disposition": `inline; filename="${String(file.meta.name).replace(/"/g, "")}"`,
+    "Content-Disposition": contentDisposition(file.meta.name, download),
     "Cache-Control": "no-store",
     ...buildCorsHeaders(request),
   });
@@ -258,8 +280,14 @@ function ensureFoundationAccess(request, response, user) {
 }
 
 function ensureAdminAccess(request, response, user) {
-  if (user?.roles?.includes("ADMIN")) return true;
+  if (isAdmin(user)) return true;
   sendError(request, response, 403, "Este recurso requiere perfil Admin.");
+  return false;
+}
+
+function ensurePlatformAccess(request, response, user) {
+  if (isPlatformAdmin(user)) return true;
+  sendError(request, response, 403, "Esta acción requiere un administrador de plataforma.");
   return false;
 }
 
@@ -391,14 +419,48 @@ async function ensureCycleEditable(request, response, cycleId) {
 
 async function recordAuditEventSafe(type, actor, meta) {
   try {
-    await recordAuditEvent(type, actor, meta);
+    const preview = actor?.profilePreview;
+    await recordAuditEvent(type, preview?.actor ?? actor, preview ? {
+      ...meta, profilePreview: { role: preview.role, schoolId: preview.schoolId, allowChanges: preview.allowChanges === true },
+    } : meta);
   } catch (error) {
     logger.warn("no se pudo registrar auditoria", { error, type, actorEmail: actor?.email ?? null });
   }
 }
 
+async function recordDocumentAudit(actor, meta) {
+  const preview = actor?.profilePreview;
+  try {
+    await recordAuditEvent("CHANGE", preview?.actor ?? actor, preview ? { ...meta, profilePreview: { role: preview.role, schoolId: preview.schoolId, allowChanges: preview.allowChanges === true } } : meta);
+  } catch (error) {
+    logger.error("registro de documentos no disponible", { error });
+    throw new DocumentError(503, "El registro de seguridad no está disponible. Inténtalo nuevamente más tarde.");
+  }
+}
+
+function auditDocument(row, kind = "evidence") {
+  return { documentId: row.id, fileName: row.name, schoolId: kind === "permanent" ? row.schoolId : row.workspace?.schoolId ?? row.schoolId, cycleId: row.workspace?.cycleId ?? row.cycleId ?? null, indicatorId: row.indicatorId ?? null, sizeBytes: Number(row.sizeBytes) || 0 };
+}
+
+async function auditDeletionRequest(actor, documents) {
+  const operationId = randomUUID();
+  for (const document of documents) await recordDocumentAudit(actor, {
+    action: "DOCUMENT_MUTATION_REQUESTED", ...document, operationId, fileCount: documents.length, result: "REQUESTED",
+  });
+  return operationId;
+}
+
+async function documentAccessAllowed(request, response, user, schoolId, documentId) {
+  if (canAccessSchool(user, schoolId)) return true;
+  await recordDocumentAudit(user, { action: "DOCUMENT_ACCESS_DENIED", schoolId, documentId, result: "DENIED" });
+  sendError(request, response, 403, "No tienes permiso para acceder a los documentos de este colegio.");
+  return false;
+}
+
+const traceDocumentTransfer = createDocumentTransferAudit(recordDocumentAudit, (actor, meta) => recordAuditEventSafe("CHANGE", actor, meta));
+
 async function buildReadinessPayload() {
-  const [storageStatus, documentsStatus] = await Promise.all([
+  const [storageStatus, documentsStatus, managedDocumentCount] = await Promise.all([
     typeof storage.checkReadiness === "function"
       ? storage.checkReadiness()
       : Promise.resolve({
@@ -407,6 +469,7 @@ async function buildReadinessPayload() {
           description: storage.description,
         }),
     checkDocumentStoreReadiness(),
+    storage.countDocuments(),
   ]);
 
   return {
@@ -419,12 +482,19 @@ async function buildReadinessPayload() {
       description: storage.description,
       readiness: storageStatus,
     },
-    documents: documentsStatus,
+    documents: { ...documentsStatus, documentCount: documentsStatus.documentCount + managedDocumentCount },
   };
 }
 
+const actualSessionCache = Symbol("actualSession");
+
+async function getActualSession(request) {
+  if (!(actualSessionCache in request)) request[actualSessionCache] = await getSessionFromRequest(request);
+  return request[actualSessionCache];
+}
+
 async function requireSession(request, response) {
-  const session = await getSessionFromRequest(request);
+  const session = await getActualSession(request);
 
   if (!session) {
     sendError(request, response, 401, "Sesion no valida o expirada.", {
@@ -438,7 +508,7 @@ async function requireSession(request, response) {
 }
 
 async function requireSessionWithoutTouch(request, response) {
-  const session = await getSessionFromRequest(request);
+  const session = await getActualSession(request);
 
   if (!session) {
     sendError(request, response, 401, "Sesion no valida o expirada.", {
@@ -448,6 +518,376 @@ async function requireSessionWithoutTouch(request, response) {
   }
 
   return session;
+}
+
+function contentDisposition(name, download = false) {
+  const filename = String(name ?? "").replace(/\p{Cc}/gu, "").toWellFormed() || "Documento.pdf";
+  const encoded = encodeURIComponent(filename).replace(
+    /['()*]/g,
+    (character) => "%" + character.charCodeAt(0).toString(16).toUpperCase()
+  );
+  return (download ? "attachment" : "inline") + "; filename=\"documento.pdf\"; filename*=UTF-8''" + encoded;
+}
+
+function documentField(form, name, maxLength = 240) {
+  const field = form.get(name);
+  if (field == null || field === "") return null;
+  if (typeof field !== "string" || field.length > maxLength) {
+    throw new DocumentError(400, "El formulario contiene un campo de documento inválido.");
+  }
+  return field.trim() || null;
+}
+
+function getEvidenceScope(params) {
+  const ref = parseWorkspaceRef(params);
+  const indicatorId = params.get("indicatorId")?.trim();
+  if (!ref || !indicatorId) {
+    throw new DocumentError(400, "Indica el colegio, el ciclo y el indicador.");
+  }
+  return { ref, indicatorId };
+}
+
+async function findEvidence(id) {
+  const evidence = await storage.getEvidence(id);
+  if (evidence) return evidence;
+
+  const legacy = await getDocumentMeta(id);
+  return legacy ? storage.findLegacyEvidence(id, legacy) : null;
+}
+
+async function cleanRetiredPermanentFile(id) {
+  try {
+    const row = await storage.getPermanentDocument(id);
+    if (row?.deletedAt && !isRecoverable(row) && !await storage.hasPermanentEvidence(id)) await deleteManagedPdf(id);
+  } catch (error) {
+    logger.warn("no se pudo retirar un archivo permanente del disco", { error, documentId: id });
+  }
+}
+
+async function cleanEvidenceFile(row, ref, strict = false) {
+  if (!row || isRecoverable(row)) return;
+  if (row.permanentDocumentId) return cleanRetiredPermanentFile(row.permanentDocumentId);
+  try {
+    if (row.legacyStorageKey == null) {
+      await deleteManagedPdf(row.id);
+      return;
+    }
+    const legacyId = getLegacyDocumentId(row.legacyStorageKey);
+    if (!legacyId || !ref) return;
+    const meta = await getDocumentMeta(legacyId);
+    if (!meta || meta.schoolId !== ref.schoolId || meta.cycleId !== ref.cycleId || meta.indicatorId !== row.indicatorId) return;
+    if (!await storage.hasLegacyFileReference(legacyId, meta, row.id)) await removeLegacyDocument(legacyId);
+  } catch (error) {
+    if (strict) throw error;
+    logger.warn("no se pudo retirar un archivo de evidencia del disco", { error, documentId: row.id });
+  }
+}
+
+async function persistPdf(upload, save) {
+  const id = randomUUID();
+  await writeManagedPdf(id, upload.buffer);
+  try {
+    const result = await save({ id, name: upload.name, sizeBytes: upload.sizeBytes });
+    if (!result.changed) await cleanEvidenceFile({ id });
+    return result;
+  } catch (error) {
+    // A known validation failure means the metadata write did not commit.
+    // Keep the file when an infrastructure failure leaves the commit outcome uncertain.
+    if (error instanceof DocumentError) await cleanEvidenceFile({ id });
+    throw error;
+  }
+}
+
+async function handleDocuments(request, response, pathname, params, user) {
+  const schoolUser = !isFoundationUser(user);
+
+  if (request.method === "GET" && pathname === "/fni/document-catalog") {
+    if (!ensureFoundationAccess(request, response, user)) return true;
+    const filters = parseCatalogQuery(params);
+    sendJson(request, response, 200, filterDocumentCatalog(await storage.listDocumentCatalog(filters.schoolId), filters));
+    return true;
+  }
+  if (request.method === "POST" && ["/fni/document-catalog/delete-preview", "/fni/document-catalog/delete-selected"].includes(pathname)) {
+    if (!ensureFoundationAccess(request, response, user)) return true;
+    const body = await readJsonBody(request);
+    const selected = parseDocumentSelection(body?.documents);
+    if (pathname.endsWith("delete-preview")) {
+      sendJson(request, response, 200, await storage.previewCatalogDeletion(selected));
+    } else {
+      const preview = await storage.previewCatalogDeletion(selected);
+      assertCatalogDeletionPlan(preview, body.token);
+      const batchId = await auditDeletionRequest(user, preview.documents.map(document => ({ documentId: document.id, fileName: document.name,
+        schoolId: document.schoolId, cycleId: document.kind === "evidence" ? document.uses[0]?.cycleId : null,
+        indicatorId: document.kind === "evidence" ? document.uses[0]?.indicatorId : null })));
+      const plan = await storage.deleteCatalogDocuments(selected, body.token, user.name);
+      for (const document of plan.documents) await recordAuditEventSafe("CHANGE", user, {
+        action: document.kind === "permanent" ? "PERMANENT_DOCUMENT_DELETED" : "DOCUMENT_DELETED",
+        schoolId: document.schoolId, documentId: document.id, fileName: document.name ?? document.fileName, batchId, operationId: batchId,
+        cycleId: document.kind === "evidence" ? document.uses[0]?.cycleId : null,
+        indicatorId: document.kind === "evidence" ? document.uses[0]?.indicatorId : null,
+        removedUses: document.kind === "permanent" ? document.uses.filter((use) => !use.closed) : [],
+        preservedUses: document.kind === "permanent" ? document.uses.filter((use) => use.closed) : [],
+      });
+      sendJson(request, response, 200, { deleted: plan.documents.map(({ id, kind }) => ({ id, kind })),
+        removedUses: plan.removedUses, preservedUses: plan.preservedUses });
+    }
+    return true;
+  }
+
+  if (request.method === "PUT" && pathname === "/fni/documents/requirement") {
+    const { ref, indicatorId } = getEvidenceScope(params);
+    if (!ensureSchoolAccess(request, response, user, ref.schoolId)) return true;
+    const input = parseDocumentRequirement(await readJsonBody(request));
+    const result = await storage.setDocumentRequirement(ref, indicatorId, schoolUser, input, user.name);
+    await recordAuditEventSafe("CHANGE", user, { action: "DOCUMENT_REQUIREMENT_CHANGED", ...ref, indicatorId, previous: result.previous, documentRequirement: result.documentRequirement });
+    sendJson(request, response, 200, { documentRequirement: result.documentRequirement });
+    return true;
+  }
+
+  if (request.method === "GET" && pathname === "/fni/documents/trash") {
+    const schoolId = params.get("schoolId")?.trim();
+    if (!schoolId) throw new DocumentError(400, "Indica el colegio.");
+    if (!ensureSchoolAccess(request, response, user, schoolId)) return true;
+    sendJson(request, response, 200, { retentionDays: documentTrashDays, items: await storage.listDocumentTrash(schoolId, isFoundationUser(user), schoolUser) });
+    return true;
+  }
+  if (request.method === "POST" && pathname === "/fni/documents/restore") {
+    const body = await readJsonBody(request);
+    if (!["evidence", "permanent"].includes(body?.kind) || typeof body?.id !== "string" || body.id.length > 300 || typeof body?.deletedAt !== "string") throw new DocumentError(400, "Selecciona un documento de la papelera.");
+    const row = await storage.getTrashDocument(body.id, body.kind);
+    if (!row) throw new DocumentError(404, "Documento no encontrado.");
+    if (!ensureSchoolAccess(request, response, user, row.schoolId)) return true;
+    if (body.kind === "permanent" && !ensureFoundationAccess(request, response, user)) return true;
+    await storage.restoreDocument(row, body.kind, schoolUser, body.deletedAt, async (document) => {
+      const buffer = body.kind === "permanent" ? await readManagedPdf(document.id) : await readEvidencePdf(document, row);
+      if (!buffer) throw new DocumentError(409, "No se encontró el archivo original. Contacta a la administración para revisar el respaldo.");
+    });
+    await recordAuditEventSafe("CHANGE", user, { action: "DOCUMENT_RESTORED", kind: body.kind, documentId: row.id, fileName: row.name, schoolId: row.schoolId, cycleId: row.cycleId ?? null, indicatorId: row.indicatorId ?? null });
+    sendJson(request, response, 200, { restoredId: row.id, kind: body.kind });
+    return true;
+  }
+  if (request.method === "POST" && pathname === "/fni/documents/batch-download") {
+    const selected = parseDocumentSelection((await readJsonBody(request))?.documents);
+    const documents = [];
+    for (const item of selected) {
+      const row = item.kind === "permanent" ? await storage.getPermanentDocument(item.id) : await findEvidence(item.id);
+      if (!row || (item.kind === "permanent" && row.deletedAt)) {
+        await recordDocumentAudit(user, { action: "DOCUMENT_NOT_AVAILABLE", documentId: item.id, result: "NOT_FOUND" });
+        throw new DocumentError(404, "Uno de los documentos seleccionados ya no está disponible. Actualiza la lista.");
+      }
+      if (!await documentAccessAllowed(request, response, user, item.kind === "permanent" ? row.schoolId : row.workspace.schoolId, item.id)) return true;
+      documents.push({ kind: item.kind, row });
+    }
+    assertArchiveSize(documents.reduce((total, { row }) => total + (Number(row.sizeBytes) || 0), 0));
+    const files = [];
+    let bytes = 0;
+    for (const { kind, row } of documents) {
+      const buffer = kind === "permanent" ? await readManagedPdf(row.id) : await readEvidencePdf(row, row.workspace);
+      if (!buffer) {
+        await recordDocumentAudit(user, { action: "DOCUMENT_NOT_AVAILABLE", ...auditDocument(row, kind), result: "NOT_FOUND" });
+        throw new DocumentError(404, "Uno de los archivos seleccionados no está disponible. Actualiza la lista.");
+      }
+      bytes += buffer.length;
+      assertArchiveSize(bytes);
+      files.push({ name: row.name, buffer });
+    }
+    if (!await traceDocumentTransfer(request, response, user, documents.map(({ row, kind }) => auditDocument(row, kind)), true)) return true;
+    if (files.length === 1) {
+      sendPdf(request, response, { buffer: files[0].buffer, meta: { name: files[0].name, type: "application/pdf" } }, true);
+    } else {
+      const archive = createDocumentArchive(files);
+      response.writeHead(200, {
+        "Content-Type": "application/zip", "Content-Length": String(archive.length),
+        "Content-Disposition": contentDisposition("Documentos.zip", true), "Cache-Control": "no-store",
+        ...buildCorsHeaders(request),
+      });
+      response.end(archive);
+    }
+    return true;
+  }
+
+  if (request.method === "POST" && pathname === "/fni/documents/batch-delete") {
+    const ref = parseWorkspaceRef(params);
+    if (!ref) throw new DocumentError(400, "Indica el colegio y el ciclo.");
+    if (!ensureSchoolAccess(request, response, user, ref.schoolId)) return true;
+    const ids = parseEvidenceSelection((await readJsonBody(request))?.documentIds);
+    const documents = await Promise.all(ids.map(findEvidence));
+    if (documents.some(row => !row || row.workspace.schoolId !== ref.schoolId || row.workspace.cycleId !== ref.cycleId)) throw new DocumentError(409, "La selección cambió. Actualiza la lista y vuelve a intentarlo.");
+    const batchId = await auditDeletionRequest(user, documents.map(row => auditDocument(row)));
+    const result = await storage.removeEvidenceBatch(ref, schoolUser, ids, user.name);
+    for (const row of result.removed) {
+      await cleanEvidenceFile(row, ref);
+      await recordAuditEventSafe("CHANGE", user, {
+        action: row.permanentDocumentId ? "PERMANENT_DOCUMENT_UNLINKED" : "DOCUMENT_DELETED",
+        ...ref, indicatorId: row.indicatorId, documentId: row.id, fileName: row.name, batchId, operationId: batchId,
+      });
+    }
+    sendJson(request, response, 200, {
+      removedCount: result.removed.filter((row) => !row.permanentDocumentId).length,
+      unlinkedCount: result.removed.filter((row) => row.permanentDocumentId).length,
+      indicators: result.indicators,
+    });
+    return true;
+  }
+
+  if (request.method === "POST" && ["/fni/permanent-documents/delete-preview", "/fni/permanent-documents/delete-selected"].includes(pathname)) {
+    const schoolId = params.get("schoolId")?.trim();
+    if (!schoolId) throw new DocumentError(400, "Indica el colegio.");
+    if (!ensureSchoolAccess(request, response, user, schoolId) || !ensureFoundationAccess(request, response, user)) return true;
+    const body = await readJsonBody(request);
+    const ids = parseDocumentSelection(Array.isArray(body?.documentIds) ? body.documentIds.map((id) => ({ id, kind: "permanent" })) : null).map((item) => item.id);
+    if (pathname.endsWith("delete-preview")) {
+      sendJson(request, response, 200, await storage.previewPermanentDeletion(schoolId, ids));
+    } else {
+      const preview = await storage.previewPermanentDeletion(schoolId, ids);
+      assertPermanentDeletionPlan(preview, body.token);
+      const batchId = await auditDeletionRequest(user, preview.documents.map(item => ({ documentId: item.id, fileName: item.name, schoolId })));
+      const plan = await storage.deletePermanentDocuments(schoolId, ids, body.token, user.name);
+      for (const item of plan.documents) {
+        await cleanRetiredPermanentFile(item.id);
+        await recordAuditEventSafe("CHANGE", user, {
+          action: "PERMANENT_DOCUMENT_DELETED", schoolId, documentId: item.id, fileName: item.name ?? item.fileName, batchId, operationId: batchId,
+          removedUses: item.uses.filter((use) => !use.preserved), preservedUses: item.uses.filter((use) => use.preserved),
+        });
+      }
+      sendJson(request, response, 200, { deletedIds: plan.documents.map((item) => item.id), removedUses: plan.removedUses, preservedUses: plan.preservedUses });
+    }
+    return true;
+  }
+
+  if (pathname === "/fni/permanent-documents" && ["GET", "POST"].includes(request.method)) {
+    const schoolId = params.get("schoolId")?.trim();
+    if (!schoolId) throw new DocumentError(400, "Indica el colegio.");
+    if (!ensureSchoolAccess(request, response, user, schoolId)) return true;
+
+    if (request.method === "GET") {
+      sendJson(request, response, 200, await storage.listPermanentDocuments(schoolId));
+      return true;
+    }
+    if (!ensureFoundationAccess(request, response, user)) return true;
+
+    const upload = await readPdfUpload(request);
+    const category = documentField(upload.form, "category");
+    if (!permanentCategories.some((candidate) => candidate.id === category)) {
+      throw new DocumentError(400, "Selecciona una categoría de documentos permanentes.");
+    }
+    const uploadKey = documentField(upload.form, "uploadKey", 80);
+    const supersedesId = documentField(upload.form, "supersedesId");
+    const result = await persistPdf(upload, (file) => storage.savePermanentDocument({
+      ...file, schoolId, category, uploadKey, supersedesId,
+    }));
+    if (result.changed) {
+      await recordAuditEventSafe("CHANGE", user, {
+        action: supersedesId ? "PERMANENT_DOCUMENT_SUPERSEDED" : "PERMANENT_DOCUMENT_UPLOADED",
+        schoolId, documentId: result.document.id, fileName: result.document.name, sizeBytes: result.document.size, supersedesId,
+      });
+    }
+    sendJson(request, response, 200, result.document);
+    return true;
+  }
+
+  const permanentMatch = pathname.match(/^\/fni\/permanent-documents\/([^/]+)\/download$/);
+  if (request.method === "GET" && permanentMatch) {
+    const document = await storage.getPermanentDocument(decodeURIComponent(permanentMatch[1]));
+    if (!document || document.deletedAt) {
+      await recordDocumentAudit(user, { action: "DOCUMENT_NOT_AVAILABLE", documentId: decodeURIComponent(permanentMatch[1]), result: "NOT_FOUND" });
+      throw new DocumentError(404, "Documento no encontrado.");
+    }
+    if (!await documentAccessAllowed(request, response, user, document.schoolId, document.id)) return true;
+    const buffer = await readManagedPdf(document.id);
+    if (!buffer) {
+      await recordDocumentAudit(user, { action: "DOCUMENT_NOT_AVAILABLE", ...auditDocument(document, "permanent"), result: "NOT_FOUND" });
+      throw new DocumentError(404, "Archivo no encontrado.");
+    }
+    if (!await traceDocumentTransfer(request, response, user, [auditDocument(document, "permanent")], params.get("download") === "true")) return true;
+    sendPdf(request, response, { buffer, meta: { name: document.name, type: "application/pdf" } }, params.get("download") === "true");
+    return true;
+  }
+
+  if (request.method === "POST" && pathname === "/fni/documents/upload") {
+    const { ref, indicatorId } = getEvidenceScope(params);
+    if (!ensureSchoolAccess(request, response, user, ref.schoolId)) return true;
+    if (!(await ensureCycleEditable(request, response, ref.cycleId))) return true;
+
+    const upload = await readPdfUpload(request);
+    const uploadKey = documentField(upload.form, "uploadKey", 80);
+    let replaceId = documentField(upload.form, "replaceDocumentId");
+    if (replaceId) {
+      const target = await findEvidence(replaceId);
+      if (target?.workspace.schoolId === ref.schoolId && target.workspace.cycleId === ref.cycleId &&
+          target.indicatorId === indicatorId) replaceId = target.id;
+    }
+    const result = await persistPdf(upload, (file) => storage.saveEvidence(
+      ref, indicatorId, schoolUser, { ...file, uploadKey, replaceId, deletedByName: user.name }
+    ));
+    if (result.changed) {
+      await cleanEvidenceFile(result.removed, ref);
+      await recordAuditEventSafe("CHANGE", user, {
+        action: result.removed ? "DOCUMENT_REPLACED" : "DOCUMENT_UPLOADED",
+        ...ref, indicatorId, documentId: result.document.id, fileName: result.document.name, sizeBytes: result.document.size,
+      });
+    }
+    sendJson(request, response, 200, { ...result.document, files: result.files });
+    return true;
+  }
+
+  if (request.method === "POST" && pathname === "/fni/documents/link-permanent") {
+    const { ref, indicatorId } = getEvidenceScope(params);
+    if (!ensureSchoolAccess(request, response, user, ref.schoolId)) return true;
+    const body = await readJsonBody(request);
+    const documentId = typeof body?.documentId === "string" ? body.documentId.trim() : "";
+    if (!documentId) throw new DocumentError(400, "Selecciona un documento permanente.");
+    const result = await storage.linkPermanentEvidence(ref, indicatorId, schoolUser, {
+      id: randomUUID(), documentId,
+    });
+    if (result.changed) {
+      await recordAuditEventSafe("CHANGE", user, {
+        action: "PERMANENT_DOCUMENT_LINKED",
+        ...ref, indicatorId, documentId: result.document.id, fileName: result.document.name, permanentDocumentId: documentId,
+      });
+    }
+    sendJson(request, response, 200, { files: result.files });
+    return true;
+  }
+
+  const evidenceMatch = pathname.match(/^\/fni\/documents\/([^/]+)(\/download)?$/);
+  const downloading = request.method === "GET" && evidenceMatch?.[2];
+  const deleting = request.method === "DELETE" && evidenceMatch && !evidenceMatch[2];
+  if (!downloading && !deleting) return false;
+
+  const evidence = await findEvidence(decodeURIComponent(evidenceMatch[1]));
+  if (!evidence) {
+    if (downloading) await recordDocumentAudit(user, { action: "DOCUMENT_NOT_AVAILABLE", documentId: decodeURIComponent(evidenceMatch[1]), result: "NOT_FOUND" });
+    throw new DocumentError(404, "Documento no encontrado.");
+  }
+  const { workspace: ref, indicatorId } = evidence;
+  if (!await documentAccessAllowed(request, response, user, ref.schoolId, evidence.id)) return true;
+  if (downloading) {
+    const buffer = await readEvidencePdf(evidence, ref);
+    if (!buffer) {
+      await recordDocumentAudit(user, { action: "DOCUMENT_NOT_AVAILABLE", ...auditDocument(evidence), result: "NOT_FOUND" });
+      throw new DocumentError(404, "Archivo no encontrado.");
+    }
+    if (!await traceDocumentTransfer(request, response, user, [auditDocument(evidence)], params.get("download") === "true")) return true;
+    sendPdf(request, response, { buffer, meta: { name: evidence.name, type: "application/pdf" } }, params.get("download") === "true");
+    return true;
+  }
+
+  const operationId = await auditDeletionRequest(user, [auditDocument(evidence)]);
+  const result = await storage.removeEvidence(ref, indicatorId, schoolUser, evidence.id, user.name);
+  if (result.changed) {
+    await cleanEvidenceFile(result.removed, ref);
+    await recordAuditEventSafe("CHANGE", user, {
+      action: evidence.permanentDocumentId ? "PERMANENT_DOCUMENT_UNLINKED" : "DOCUMENT_DELETED",
+      ...ref, indicatorId, documentId: evidence.id, fileName: evidence.name, operationId,
+    });
+  }
+  if (params.get("includeFiles") === "true") {
+    sendJson(request, response, 200, { files: result.files });
+  } else {
+    sendNoContent(request, response);
+  }
+  return true;
 }
 
 async function handleRequest(request, response) {
@@ -460,7 +900,7 @@ async function handleRequest(request, response) {
     response.writeHead(204, {
       ...buildCorsHeaders(request),
       "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": `Content-Type, ${profilePreviewRules.roleHeader}, ${profilePreviewRules.schoolHeader}, ${profilePreviewRules.editHeader}`,
       "Access-Control-Allow-Credentials": "true",
     });
     response.end();
@@ -504,7 +944,52 @@ async function handleRequest(request, response) {
     return;
   }
 
-  // Auth publica: login, sesion actual, logout, heartbeat y cambio de contrasena.
+  // El control de vistas siempre usa la identidad real, incluso dentro de otra vista.
+  if (isApiRequest && pathname === profilePreviewRules.controlPath) {
+    const actual = await requireSession(request, response);
+    if (!actual || !ensurePlatformAccess(request, response, actual.user)) return;
+    if (request.method === "GET") {
+      const schools = await listManagementSchools(actual.user);
+      sendJson(request, response, 200, {
+        roles: profilePreviewRules.roles,
+        demoEditingAvailable: isDemoProfileEditingAvailable(actual.user),
+        schools: schools.map(({ id, code, name }) => ({ id, code, name })),
+      });
+      return;
+    }
+    if (request.method === "POST") {
+      const body = await readJsonBody(request);
+      const schools = body.role === "COLEGIO" ? await listManagementSchools(actual.user) : [];
+      const { role, schoolId, schoolLabel, allowChanges } = createProfilePreview(actual.user, body, schools);
+      await recordAuditEventSafe("ROLE_SWITCH", actual.user, { action: "PROFILE_PREVIEW_STARTED", role, schoolId, allowChanges });
+      sendJson(request, response, 200, { role, schoolId, schoolLabel, allowChanges });
+      return;
+    }
+    if (request.method === "DELETE") {
+      await recordAuditEventSafe("ROLE_SWITCH", actual.user, { action: "PROFILE_PREVIEW_ENDED" });
+      sendNoContent(request, response);
+      return;
+    }
+    sendError(request, response, 405, "Método no permitido.");
+    return;
+  }
+
+  let profilePreview = null;
+  if (isApiRequest || pathname.startsWith("/auth/") || pathname === "/me") {
+    const selection = parseProfilePreviewRequest(request.headers, url.searchParams);
+    if (selection) {
+      const actual = await requireSessionWithoutTouch(request, response);
+      if (!actual) return;
+      const schools = isPlatformAdmin(actual.user) && selection.role === "COLEGIO" ? await listManagementSchools(actual.user) : [];
+      profilePreview = createProfilePreview(actual.user, selection, schools);
+      if (!isProfilePreviewRequestAllowed(request.method, pathname, profilePreview)) {
+        sendError(request, response, 403, profilePreviewRules.readOnlyMessage);
+        return;
+      }
+    }
+  }
+
+  // Auth siempre conserva la identidad real y nunca persiste el perfil de consulta.
   if (request.method === "POST" && pathname === "/auth/login") {
     const body = await readJsonBody(request);
     const email = String(body.email ?? "").trim().toLowerCase();
@@ -536,7 +1021,7 @@ async function handleRequest(request, response) {
   }
 
   if (request.method === "POST" && pathname === "/auth/logout") {
-    const session = await getSessionFromRequest(request);
+    const session = await getActualSession(request);
     if (session) {
       await logoutSession(session.sessionToken);
     }
@@ -561,8 +1046,12 @@ async function handleRequest(request, response) {
     if (!session) return;
 
     const body = await readJsonBody(request);
-    const currentPassword = String(body.currentPassword ?? "");
-    const newPassword = String(body.newPassword ?? "");
+    if (typeof body.currentPassword !== "string" || typeof body.newPassword !== "string") {
+      sendError(request, response, 400, "Debes enviar las contraseñas como texto.");
+      return;
+    }
+    const currentPassword = body.currentPassword;
+    const newPassword = body.newPassword;
 
     if (!currentPassword || !newPassword) {
       sendError(request, response, 400, "Debes enviar currentPassword y newPassword.");
@@ -633,8 +1122,9 @@ async function handleRequest(request, response) {
   }
 
   // Desde aqui en adelante, todo requiere sesion valida.
-  const session = await requireSession(request, response);
-  if (!session) return;
+  const actualSession = await requireSession(request, response);
+  if (!actualSession) return;
+  const session = profilePreview ? { ...actualSession, user: profilePreview.user } : actualSession;
 
   // Workspace FNI: lectura/escritura del formulario, revisiones y envio por colegio/ciclo.
   if (request.method === "GET" && pathname === "/fni/workspace") {
@@ -754,149 +1244,14 @@ async function handleRequest(request, response) {
     return;
   }
 
-  // Evidencia documental: subida, descarga y eliminacion ligada al workspace activo.
-  if (request.method === "POST" && pathname === "/fni/documents/upload") {
-    const ref = parseWorkspaceRef(url.searchParams);
-    const indicatorId = url.searchParams.get("indicatorId");
-
-    if (!ref || !indicatorId) {
-      sendError(request, response, 400, "Debes enviar schoolId, cycleId e indicatorId.");
-      return;
-    }
-
-    if (!ensureSchoolAccess(request, response, session.user, ref.schoolId)) {
-      return;
-    }
-
-    if (!(await ensureCycleEditable(request, response, ref.cycleId))) {
-      return;
-    }
-
-    let uploadedFile;
-
-    try {
-      uploadedFile = await uploadDocumentFromRequest(request, {
-        schoolId: ref.schoolId,
-        cycleId: ref.cycleId,
-        indicatorId,
-        uploadedByEmail: session.user.email,
-      });
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "No se pudo guardar el documento.";
-      sendError(request, response, 400, message);
-      return;
-    }
-
-    const workspace = await storage.getWorkspace(ref);
-    const current = workspace.responses[indicatorId] ?? defaultIndicatorResponse();
-    await storage.saveResponses(ref, {
-      ...workspace.responses,
-      [indicatorId]: {
-        ...current,
-        file: uploadedFile,
-        updatedAt: new Date().toISOString(),
-      },
-    });
-
-    await recordAuditEventSafe("CHANGE", session.user, {
-      action: "DOCUMENT_UPLOADED",
-      schoolId: ref.schoolId,
-      cycleId: ref.cycleId,
-      indicatorId,
-      documentId: uploadedFile.id,
-      fileName: uploadedFile.name,
-    });
-    sendJson(request, response, 200, uploadedFile);
+  try {
+    if (await handleDocuments(request, response, pathname, url.searchParams, session.user)) return;
+  } catch (error) {
+    if (!(error instanceof DocumentError)) throw error;
+    sendError(request, response, error.status, error.message);
     return;
   }
 
-  if (request.method === "DELETE" && pathname.startsWith("/fni/documents/")) {
-    const documentId = decodeURIComponent(pathname.slice("/fni/documents/".length));
-    const documentMeta = await getDocumentMeta(documentId);
-
-    if (!documentMeta) {
-      sendError(request, response, 404, "Documento no encontrado.");
-      return;
-    }
-
-    if (!ensureSchoolAccess(request, response, session.user, documentMeta.schoolId)) {
-      return;
-    }
-
-    if (!(await ensureCycleEditable(request, response, documentMeta.cycleId))) {
-      return;
-    }
-
-    await deleteDocument(documentId);
-
-    const ref = {
-      schoolId: documentMeta.schoolId,
-      cycleId: documentMeta.cycleId,
-    };
-    const workspace = await storage.getWorkspace(ref);
-    const current = workspace.responses[documentMeta.indicatorId] ?? defaultIndicatorResponse();
-
-    if (current.file?.id === documentId) {
-      await storage.saveResponses(ref, {
-        ...workspace.responses,
-        [documentMeta.indicatorId]: {
-          ...current,
-          file: null,
-          updatedAt: new Date().toISOString(),
-        },
-      });
-    }
-
-    await recordAuditEventSafe("CHANGE", session.user, {
-      action: "DOCUMENT_DELETED",
-      schoolId: documentMeta.schoolId,
-      cycleId: documentMeta.cycleId,
-      indicatorId: documentMeta.indicatorId,
-      documentId,
-      fileName: documentMeta.name,
-    });
-    sendNoContent(request, response);
-    return;
-  }
-
-  if (request.method === "GET" && pathname.startsWith("/fni/documents/")) {
-    const match = pathname.match(/^\/fni\/documents\/([^/]+)\/download$/);
-    const documentId = match?.[1] ? decodeURIComponent(match[1]) : null;
-
-    if (!documentId) {
-      sendError(request, response, 404, "Documento no encontrado.");
-      return;
-    }
-
-    const documentMeta = await getDocumentMeta(documentId);
-    if (!documentMeta) {
-      sendError(request, response, 404, "Documento no encontrado.");
-      return;
-    }
-
-    if (!ensureSchoolAccess(request, response, session.user, documentMeta.schoolId)) {
-      return;
-    }
-
-    let file = null;
-
-    try {
-      file = await readDocument(documentId);
-    } catch {
-      file = null;
-    }
-
-    if (!file) {
-      sendError(request, response, 404, "No se encontro el archivo solicitado.");
-      return;
-    }
-
-    sendPdf(request, response, file);
-    return;
-  }
-
-  // Vista de fundacion: listado consolidado de colegios y tablero operativo del ciclo.
   if (request.method === "GET" && pathname === "/foundation/schools") {
     if (!ensureFoundationAccess(request, response, session.user)) {
       return;
@@ -1001,13 +1356,20 @@ async function handleRequest(request, response) {
     const reopenCycleId = reopenMatch?.[1] ? decodeURIComponent(reopenMatch[1]) : null;
 
     if (reopenCycleId) {
-      if (!ensureAdminAccess(request, response, session.user)) {
+      if (!ensurePlatformAccess(request, response, session.user)) {
         return;
       }
 
+      const body = await readJsonBody(request);
+      const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+      if (!reason) {
+        sendError(request, response, 400, "Indica el motivo para reabrir este ciclo.");
+        return;
+      }
       const cycle = await storage.reopenCycle(reopenCycleId);
       await recordAuditEventSafe("CHANGE", session.user, {
         action: "CYCLE_REOPENED",
+        reason,
         cycleId: cycle.id,
         cycleName: cycle.name,
       });
@@ -1044,18 +1406,18 @@ async function handleRequest(request, response) {
       return;
     }
 
-    if (!session.user.roles.includes("ADMIN")) {
+    if (!isAdmin(session.user)) {
       sendError(request, response, 403, "Este recurso requiere perfil Admin.");
       return;
     }
 
-    const rows = await listManagementUsers();
+    const rows = await listManagementUsers(session.user);
     sendJson(request, response, 200, rows);
     return;
   }
 
   if (request.method === "POST" && pathname === "/admin/users") {
-    if (!session.user.roles.includes("ADMIN")) {
+    if (!isAdmin(session.user)) {
       sendError(request, response, 403, "Este recurso requiere perfil Admin.");
       return;
     }
@@ -1070,7 +1432,7 @@ async function handleRequest(request, response) {
     const match = pathname.match(/^\/admin\/users\/([^/]+)$/);
     const userId = match?.[1] ? decodeURIComponent(match[1]) : null;
 
-    if (!session.user.roles.includes("ADMIN")) {
+    if (!isAdmin(session.user)) {
       sendError(request, response, 403, "Este recurso requiere perfil Admin.");
       return;
     }
@@ -1090,7 +1452,7 @@ async function handleRequest(request, response) {
     const match = pathname.match(/^\/admin\/users\/([^/]+)\/reset-password$/);
     const userId = match?.[1] ? decodeURIComponent(match[1]) : null;
 
-    if (!session.user.roles.includes("ADMIN")) {
+    if (!isAdmin(session.user)) {
       sendError(request, response, 403, "Este recurso requiere perfil Admin.");
       return;
     }
@@ -1107,29 +1469,50 @@ async function handleRequest(request, response) {
   }
 
   if (request.method === "GET" && pathname === "/admin/sessions") {
-    if (!session.user.roles.includes("ADMIN")) {
+    if (!isAdmin(session.user)) {
       sendError(request, response, 403, "Este recurso requiere perfil Admin.");
       return;
     }
 
-    const rows = await listManagementSessions();
+    const rows = await listManagementSessions(session.user);
     sendJson(request, response, 200, rows);
     return;
   }
 
+  if (request.method === "GET" && pathname === "/admin/activity") {
+    if (!isAdmin(session.user)) { sendError(request, response, 403, "Este recurso requiere perfil Admin."); return; }
+    let filters;
+    try { filters = parseActivityQuery(url.searchParams); }
+    catch (error) { sendError(request, response, 400, error.message); return; }
+    if (filters.view === "all" && !isPlatformAdmin(session.user)) { sendError(request, response, 403, "La auditoría completa requiere un administrador de plataforma."); return; }
+    const payload = await queryActivity(filters, session.user);
+    await recordAuditEventSafe("CHANGE", session.user, { action: "AUDIT_HISTORY_VIEWED", view: filters.view, from: filters.fromDay, to: filters.toDay, schoolId: filters.schoolId || null, cycleId: filters.cycleId || null, filterAction: filters.action || null, searchApplied: Boolean(filters.q), page: payload.page });
+    const health = getAuditHealth();
+    if (!isPlatformAdmin(session.user)) delete health.protectedEntries;
+    sendJson(request, response, 200, { ...payload, health, demonstration: process.env.FNI_DEMO_MODE === "true" });
+    return;
+  }
+
+  if (request.method === "GET" && pathname === "/admin/access-requests") {
+    if (!isAdmin(session.user)) { sendError(request, response, 403, "Este recurso requiere perfil Admin."); return; }
+    const users = await listManagementUsers(session.user);
+    sendJson(request, response, 200, await recoveryRequests(session.user, users.map(user => user.email)));
+    return;
+  }
+
   if (request.method === "GET" && pathname === "/admin/audit") {
-    if (!session.user.roles.includes("ADMIN")) {
+    if (!isAdmin(session.user)) {
       sendError(request, response, 403, "Este recurso requiere perfil Admin.");
       return;
     }
 
-    const rows = await listManagementAudit();
+    const rows = await listManagementAudit(session.user);
     sendJson(request, response, 200, rows);
     return;
   }
 
   if (request.method === "POST" && pathname === "/admin/audit/password-recovery/resolve") {
-    if (!session.user.roles.includes("ADMIN")) {
+    if (!isAdmin(session.user)) {
       sendError(request, response, 403, "Este recurso requiere perfil Admin.");
       return;
     }
@@ -1142,8 +1525,13 @@ async function handleRequest(request, response) {
       return;
     }
 
+    if (!isPlatformAdmin(session.user) && !(await listManagementUsers(session.user)).some(user => user.email === requesterEmail)) {
+      sendError(request, response, 403, "Solo puedes atender solicitudes de las cuentas de colegio que administras.");
+      return;
+    }
+
     try {
-      await recordAuditEventSafe("CHANGE", session.user, {
+      await recordDocumentAudit(session.user, {
         action: "PASSWORD_RECOVERY_RESOLVED",
         requesterEmail,
         status: "RESOLVED",
@@ -1281,7 +1669,13 @@ const server = createServer((request, response) => {
     let statusCode = 500;
     let message = error instanceof Error ? error.message : "Error interno del servidor.";
 
-    if (typeof error === "object" && error && "code" in error && error.code === "P2002") {
+    if (error instanceof PasswordPolicyError) {
+      statusCode = 400;
+    } else if (error instanceof ProfilePreviewError) {
+      statusCode = error.status;
+    } else if (error instanceof AuthorizationError) {
+      statusCode = 403;
+    } else if (typeof error === "object" && error && "code" in error && error.code === "P2002") {
       statusCode = 409;
       message = "Ya existe un registro con esos datos.";
     } else if (
@@ -1303,20 +1697,39 @@ const server = createServer((request, response) => {
 });
 
 let closing = false;
+let trashCleanupRunning = null;
+let trashCleanupTimer;
+
+function runDocumentTrashCleanup() {
+  if (trashCleanupRunning || closing) return trashCleanupRunning;
+  trashCleanupRunning = storage.purgeExpiredTrash(async (row, kind, referenced) => {
+    if (kind === "permanent") {
+      if (!referenced) await deleteManagedPdf(row.id);
+    } else await cleanEvidenceFile(row, row, true);
+  }).then(async (purged) => {
+    if (purged.length) logger.info("papelera vencida procesada", { documents: purged });
+    for (const item of purged) await recordAuditEventSafe("CHANGE", null, { action: "DOCUMENT_RECOVERY_EXPIRED", ...item });
+  }).catch((error) => logger.warn("no se pudo completar la limpieza de papelera; se reintentara", { error }))
+    .finally(() => { trashCleanupRunning = null; });
+  return trashCleanupRunning;
+}
 
 async function shutdown(signal) {
   if (closing) return;
   closing = true;
+  clearInterval(trashCleanupTimer);
 
   logger.info("cerrando API", { signal });
 
   server.close(async () => {
     try {
+      await trashCleanupRunning;
       await Promise.all([
         storage.close(),
         closeAuthStore(),
         closeManagementProvider(),
         closeAuditStore(),
+        closeActivityReader(),
       ]);
       logger.info("API detenida");
     } catch (error) {
@@ -1348,7 +1761,11 @@ try {
   process.exit(1);
 }
 
-server.listen(PORT, () => {
+await runDocumentTrashCleanup();
+trashCleanupTimer = setInterval(() => { void runDocumentTrashCleanup(); }, 5 * 60_000);
+trashCleanupTimer.unref();
+
+server.listen(PORT, HOST, () => {
   logger.info("API lista", {
     url: `http://localhost:${PORT}`,
     storageMode: storage.mode,

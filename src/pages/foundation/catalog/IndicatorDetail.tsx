@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
-import { hasRole, getUser } from "../../../shared/auth";
+import { isAdmin as hasAdminAccess, getUser } from "../../../shared/auth";
 import { apiGet } from "../../../shared/api";
 import { updateCatalogIndicator } from "../../../shared/admin/client";
 import type { CatalogAreaDto, CatalogIndicatorDto } from "../../../shared/fni/apiContracts";
 
 // Detalle y edicion de un indicador del catalogo. Admin puede cambiar nombre, orden y estado.
 export default function IndicatorDetail() {
-  const navigate = useNavigate();
   const { indicatorId } = useParams<{ indicatorId: string }>();
   const user = getUser();
-  const isAdmin = hasRole(user, "ADMIN");
+  const isAdmin = hasAdminAccess(user);
 
   const [areas, setAreas] = useState<CatalogAreaDto[]>([]);
   const [indicator, setIndicator] = useState<CatalogIndicatorDto | null>(null);
@@ -87,11 +86,10 @@ export default function IndicatorDetail() {
   if (error) {
     return (
       <div className="w-full space-y-4">
-        <button type="button" onClick={() => navigate(-1)} className="fni-toolbar-button">
-          Volver
-        </button>
+        <h1 className="fni-page-title">Indicador FNI</h1>
+        <Link to="/foundation/catalog?vista=indicadores" className="fni-toolbar-button">Volver al catálogo</Link>
 
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
         </div>
       </div>
@@ -116,9 +114,7 @@ export default function IndicatorDetail() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => navigate(-1)} className="fni-toolbar-button">
-            Volver
-          </button>
+          <Link to="/foundation/catalog?vista=indicadores" className="fni-toolbar-button">Volver al catálogo</Link>
 
           {isAdmin ? (
             <button
@@ -169,7 +165,7 @@ export default function IndicatorDetail() {
 
             <label className="space-y-2">
               <span className="block text-xs font-semibold tracking-wide text-slate-500 uppercase">Estado</span>
-              <select
+              <select aria-label="Estado"
                 value={draftStatus}
                 onChange={(event) => setDraftStatus(event.target.value as CatalogIndicatorDto["status"])}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:ring-4 focus:ring-slate-200"
@@ -181,49 +177,26 @@ export default function IndicatorDetail() {
           </div>
 
           <div className="mt-3 text-xs text-slate-500">
-            Los cambios quedan disponibles solo para administración. La evaluación del colegio se mantiene con
-            la estructura actual de preguntas.
+            Revisa el nombre, el orden y el estado antes de guardar los cambios.
           </div>
 
           {saveMessage && (
-            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+            <div role="status" className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
               {saveMessage}
             </div>
           )}
+          {hasChanges && <p role="status" className="mt-3 text-sm font-medium text-amber-800">Tienes cambios sin guardar.</p>}
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="fni-metric-card border-slate-200 bg-white">
-          <div className="text-xs font-semibold tracking-wide text-slate-500">AREA</div>
-          <div className="mt-2 text-base font-semibold text-slate-900">{areaLabel}</div>
-        </div>
-
-        <div className="fni-metric-card border-slate-200 bg-white">
-          <div className="text-xs font-semibold tracking-wide text-slate-500">ESTADO</div>
-          <div className="mt-2">
-            <span
-              className={`inline-flex rounded-full border px-2 py-1 text-xs font-semibold ${
-                indicator.status === "active"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : "border-slate-200 bg-slate-100 text-slate-700"
-              }`}
-            >
-              {statusLabel}
-            </span>
-          </div>
-        </div>
-
-        <div className="fni-metric-card border-slate-200 bg-white">
-          <div className="text-xs font-semibold tracking-wide text-slate-500">ORDEN</div>
-          <div className="mt-2 text-base font-semibold text-slate-900">{indicator.order}</div>
-        </div>
-
-        <div className="fni-metric-card border-slate-200 bg-white">
-          <div className="text-xs font-semibold tracking-wide text-slate-500">ID</div>
-          <div className="mt-2 break-all font-mono text-sm text-slate-700">{indicator.id}</div>
-        </div>
-      </div>
+      <section className="fni-data-panel" aria-labelledby="indicator-info-title">
+        <h2 id="indicator-info-title" className="text-lg font-semibold text-slate-900">Información del indicador</h2>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div><dt className="text-sm text-slate-600">Área</dt><dd className="mt-1 font-medium text-slate-900">{areaLabel}</dd></div>
+          <div><dt className="text-sm text-slate-600">Estado</dt><dd className="mt-1 font-medium text-slate-900">{statusLabel}</dd></div>
+          <div><dt className="text-sm text-slate-600">Orden</dt><dd className="mt-1 font-medium text-slate-900">{indicator.order}</dd></div>
+        </dl>
+      </section>
     </div>
   );
 }

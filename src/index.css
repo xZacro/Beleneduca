@@ -18,6 +18,25 @@
   textarea {
     font: inherit;
   }
+
+  :root :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid #334155;
+    outline-offset: 3px;
+  }
+
+  /* Los destinos de foco estructurales no son controles: evitan un segundo
+     borde alrededor de toda la página al navegar o cerrar un diálogo. */
+  :root [data-evidence-focus-fallback][tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+
+  .fni-page-shell input::placeholder,
+  .fni-page-shell textarea::placeholder,
+  .fni-auth-page input::placeholder,
+  .fni-auth-page textarea::placeholder {
+    color: #64748b;
+    opacity: 1;
+  }
 }
 
 @layer components {
@@ -26,7 +45,7 @@
   }
 
   .fni-page-shell {
-    @apply w-full space-y-6;
+    @apply min-w-0 w-full space-y-6;
   }
 
   .fni-page-title {
@@ -38,19 +57,19 @@
   }
 
   .fni-toolbar-button {
-    @apply inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 active:translate-y-[1px];
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-center text-sm font-semibold text-slate-800 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .fni-toolbar-button-primary {
-    @apply inline-flex items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:translate-y-[1px];
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .fni-toolbar-select {
-    @apply rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 outline-none;
+    @apply min-h-11 min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 outline-none;
   }
 
   .fni-cycle-select {
-    @apply min-w-[120px] rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 outline-none sm:min-w-[140px] sm:px-4;
+    @apply min-h-11 min-w-[120px] max-w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 outline-none sm:min-w-[140px] sm:px-4;
   }
 
   .fni-brand-ribbon {
@@ -82,10 +101,6 @@
     @apply grid place-items-center rounded-2xl border border-white/80 bg-white px-4 py-3 shadow-[0_10px_30px_rgba(15,23,42,0.12)];
   }
 
-  .fni-logo-shell-header {
-    @apply min-h-[72px] min-w-[220px] px-4 py-3 sm:min-w-[240px] sm:px-5 md:min-w-[260px];
-  }
-
   .fni-logo-shell-login {
     @apply min-h-[88px] min-w-[280px] px-5 py-4 sm:min-w-[320px] sm:px-6;
   }
@@ -103,7 +118,7 @@
   }
 
   .fni-tab-button {
-    @apply rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50;
+    @apply min-h-11 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50;
   }
 
   .fni-tab-button-active {
@@ -111,11 +126,11 @@
   }
 
   .fni-field-label {
-    @apply block text-xs font-medium tracking-wide text-slate-600;
+    @apply block text-sm font-medium text-slate-600;
   }
 
   .fni-data-panel {
-    @apply w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5;
+    @apply min-w-0 w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5;
   }
 
   .fni-metric-card {
@@ -135,7 +150,7 @@
   }
 
   .fni-empty-state-panel {
-    @apply flex min-h-[160px] w-full items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500 sm:min-h-[180px] sm:p-8;
+    @apply flex w-full items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-sm leading-6 text-slate-600 sm:p-5;
   }
 
   .fni-route-panel-enter {

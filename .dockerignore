@@ -1,6 +1,13 @@
 node_modules
 dist
 backups
+demo-local
+entregas
+informes-privacidad
+.codex
+.agents
+.fni-publicacion.lock
+scripts/demo
 server/.data
 .git
 .github

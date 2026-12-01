@@ -1,8 +1,11 @@
+import KpiCard from "../../shared/ui/MetricCard";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { ROUTES } from "../../app/routes/routeConfig";
+import { useCycleOptions } from "../../shared/useCycleOptions";
 import { getUser } from "../../shared/auth";
-import { getUploadedPdfHref, openUploadedPdf } from "../../shared/fni/documentClient";
+import EvidenceFileList from "../../shared/fni/EvidenceFileList";
+import { getIndicatorFiles } from "../../shared/fni/types";
 import { calcIndicatorPct, isIndicatorVisible, statusFromPct } from "../../shared/fni/logic";
 import { AREAS_SCHEMA } from "../../shared/fni/schema/evaluacionSchema";
 import { defaultIndicatorResponse, defaultSubmissionRecord } from "../../shared/fni/types";
@@ -22,13 +25,6 @@ function formatDate(value: string | null) {
   }).format(date);
 }
 
-function kpiTone(kind: "neutral" | "blue" | "amber" | "green" | "rose") {
-  if (kind === "blue") return { shell: "border-blue-200 bg-gradient-to-br from-blue-50 via-white to-white", value: "text-blue-700", accent: "bg-blue-500" };
-  if (kind === "amber") return { shell: "border-amber-200 bg-gradient-to-br from-amber-50 via-white to-white", value: "text-amber-700", accent: "bg-amber-500" };
-  if (kind === "green") return { shell: "border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-white", value: "text-emerald-700", accent: "bg-emerald-500" };
-  if (kind === "rose") return { shell: "border-rose-200 bg-gradient-to-br from-rose-50 via-white to-white", value: "text-rose-700", accent: "bg-rose-500" };
-  return { shell: "border-slate-200 bg-gradient-to-br from-slate-50 via-white to-white", value: "text-slate-700", accent: "bg-slate-500" };
-}
 
 function barTone(pct: number) {
   if (pct >= 80) return "bg-emerald-500";
@@ -73,39 +69,17 @@ function MiniBadge({
   );
 }
 
-function KpiCard({
-  title,
-  value,
-  subtitle,
-  tone = "neutral",
-}: {
-  title: string;
-  value: string | number;
-  subtitle: string;
-  tone?: "neutral" | "blue" | "amber" | "green" | "rose";
-}) {
-  const styles = kpiTone(tone);
-
-  return (
-    <div className={`fni-metric-card ${styles.shell}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{title}</div>
-        <span className={`mt-1 h-2.5 w-10 rounded-full ${styles.accent}`} />
-      </div>
-      <div className={`mt-4 text-4xl font-semibold tracking-tight ${styles.value}`}>{value}</div>
-      <div className="mt-2 text-sm leading-6 text-slate-600">{subtitle}</div>
-    </div>
-  );
-}
 
 export default function Dashboard() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const user = getUser();
 
   const cycleId = searchParams.get("cycleId") ?? "2026";
+  const { cycles, loading: cyclesLoading } = useCycleOptions(cycleId);
+  const cycleClosed = cycles.some(cycle => cycle.id === cycleId && cycle.isClosed);
   const schoolId = searchParams.get("schoolId") || user?.schoolId || "sch_1";
   const { schoolLabel } = useSchoolDisplayName(schoolId);
-  const { workspace, loading, error, repository } = useFniWorkspace({ schoolId, cycleId });
+  const { workspace, loading, error } = useFniWorkspace({ schoolId, cycleId });
   const responses = workspace?.responses ?? {};
   const reviews = workspace?.reviews ?? {};
   const submission = workspace?.submission ?? defaultSubmissionRecord();
@@ -195,6 +169,8 @@ export default function Dashboard() {
       cycleId
     )}&schoolId=${encodeURIComponent(schoolId)}`;
 
+    if (cycleClosed) return [{ priority: "Media" as const, text: "Consulta las respuestas y documentos del ciclo cerrado.", href: evaluationHref }];
+
     // Priorizamos bloqueos y observaciones antes que simples pendientes.
     const blocked = allIndicators.filter((row) => row.review?.status === "bloqueado").slice(0, 2);
     for (const row of blocked) {
@@ -230,7 +206,7 @@ export default function Dashboard() {
     if (!steps.length) {
       steps.push({
         priority: "Media",
-        text: "Tu tablero se ve bastante bien. Revisa documentos o exporta un resumen del ciclo.",
+        text: "Tu tablero se ve bastante bien. Revisa los documentos del ciclo.",
         href: `${ROUTES.school.documents}?cycleId=${encodeURIComponent(cycleId)}&schoolId=${encodeURIComponent(
           schoolId
         )}`,
@@ -247,41 +223,6 @@ export default function Dashboard() {
     cycleId
   )}&schoolId=${encodeURIComponent(schoolId)}`;
 
-  const onExport = () => {
-    const report = {
-      schoolId,
-      schoolLabel,
-      cycleId,
-      generatedAt: new Date().toISOString(),
-      repositorySource: repository.source,
-      submission,
-      totals,
-      progressByArea,
-      recentFeedback: recentFeedback.map((item) => ({
-        areaId: item.areaId,
-        areaName: item.areaName,
-        indicatorId: item.indicator.id,
-        indicatorName: item.indicator.name,
-        status: item.review?.status ?? null,
-        comment: item.review?.reviewComment ?? "",
-        reviewedAt: item.review?.reviewedAt ?? null,
-      })),
-      nextSteps,
-    };
-
-    const blob = new Blob([JSON.stringify(report, null, 2)], {
-      type: "application/json;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `dashboard-${schoolId}-${cycleId}.json`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
   return (
     <div className="fni-page-shell">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
@@ -289,30 +230,31 @@ export default function Dashboard() {
           <div className="fni-page-kicker">
             {schoolLabel} <span className="mx-2">/</span> Ciclo {cycleId}
           </div>
-          <h1 className="fni-page-title">Dashboard colegio</h1>
+          <h1 className="fni-page-title">Mi colegio</h1>
           <p className="fni-page-subtitle">
-            Revisa tu avance, feedback reciente y lo más urgente para cerrar el formulario.
+            Revisa tu avance, observaciones recientes y lo más urgente para cerrar el formulario.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Ciclo" className="fni-cycle-select" value={cycleId} disabled={cyclesLoading} onChange={(event) => { const next = new URLSearchParams(searchParams); next.set("cycleId", event.target.value); setSearchParams(next); }}>
+            {cycles.map(cycle => <option key={cycle.id} value={cycle.id}>{cycle.name}</option>)}
+          </select>
           <Link to={documentsHref} className="fni-toolbar-button">
             Ver documentos
           </Link>
 
-          <button type="button" onClick={() => void onExport()} className="fni-toolbar-button">
-            Exportar
-          </button>
+
 
           <Link to={evaluationHref} className="fni-toolbar-button-primary">
-            Continuar evaluación
+            {cycleClosed ? "Consultar evaluación" : "Continuar evaluación"}
           </Link>
         </div>
       </div>
 
       <div className="fni-data-panel p-4 text-sm text-slate-600">
         Ciclo {cycleId} · <span className="font-medium text-slate-900">{totals.completos} completos</span> ·{" "}
-        <span className="font-medium text-slate-900">{totals.observados + totals.bloqueados} con feedback</span>
+        <span className="font-medium text-slate-900">{totals.observados + totals.bloqueados} con observaciones</span>
       </div>
 
       {loading && !workspace && (
@@ -322,7 +264,7 @@ export default function Dashboard() {
       )}
 
       {error && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
           {error}
         </div>
       )}
@@ -330,9 +272,9 @@ export default function Dashboard() {
       <div className={`rounded-2xl border p-4 ${submissionBannerTone(submission.status)}`}>
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <div className="text-sm font-semibold">Estado del ciclo: {statusLabel(submission.status)}</div>
+            <div className="text-sm font-semibold">{cycleClosed ? "Ciclo cerrado · Solo consulta" : `Estado del formulario: ${statusLabel(submission.status)}`}</div>
             <div className="mt-1 text-sm">
-              {submission.message.trim()
+              {cycleClosed ? "Puedes consultar las respuestas y descargar los documentos de este ciclo." : submission.message.trim()
                 ? submission.message
                 : submission.status === "borrador"
                 ? "Tu formulario sigue en edición. Completa los indicadores pendientes y envíalo a revisión."
@@ -344,14 +286,13 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="text-xs opacity-80">
-            Enviado: {formatDate(submission.submittedAt)} / Devuelto: {formatDate(submission.returnedAt)} /
-            Aprobado: {formatDate(submission.approvedAt)}
-          </div>
+          {(submission.approvedAt || submission.returnedAt || submission.submittedAt) && <div className="text-xs opacity-80">
+            {submission.approvedAt ? `Aprobado: ${formatDate(submission.approvedAt)}` : submission.returnedAt ? `Devuelto: ${formatDate(submission.returnedAt)}` : `Enviado: ${formatDate(submission.submittedAt)}`}
+          </div>}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           title="Avance total"
           value={`${totals.avance}%`}
@@ -391,7 +332,7 @@ export default function Dashboard() {
                 key={`${step.text}-${index}`}
                 className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:flex-row md:items-center md:justify-between"
               >
-                <div className="flex items-start gap-3">
+                <div className="flex min-w-0 flex-col items-start gap-2">
                   <MiniBadge tone={step.priority === "Alta" ? "rose" : "amber"}>
                     Prioridad {step.priority}
                   </MiniBadge>
@@ -400,9 +341,9 @@ export default function Dashboard() {
 
                 <Link
                   to={step.href}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  className="fni-toolbar-button shrink-0"
                 >
-                  Ir
+                  Abrir
                 </Link>
               </div>
             ))}
@@ -410,13 +351,13 @@ export default function Dashboard() {
         </div>
 
         <div className="xl:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900">Feedback reciente</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Observaciones recientes</h2>
           <p className="mt-1 text-sm text-slate-600">Últimas observaciones o bloqueos de Fundación.</p>
 
           <div className="mt-4 space-y-3">
             {recentFeedback.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-                Sin feedback reciente. Nada que te persiga por ahora.
+                No hay observaciones ni bloqueos recientes de Fundación.
               </div>
             ) : (
               recentFeedback.map((item) => (
@@ -432,16 +373,9 @@ export default function Dashboard() {
                   <div className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
                     {item.review?.reviewComment?.trim() || "Sin comentario."}
                   </div>
-                  {getUploadedPdfHref(item.response.file) && (
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <MiniBadge tone="blue">PDF adjunto</MiniBadge>
-                      <button
-                        type="button"
-                        onClick={() => openUploadedPdf(item.response.file)}
-                        className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-                      >
-                        Ver PDF
-                      </button>
+                  {getIndicatorFiles(item.response).length > 0 && (
+                    <div className="mt-3">
+                      <EvidenceFileList files={getIndicatorFiles(item.response)} />
                     </div>
                   )}
                   <div className="mt-2 text-xs text-slate-500">

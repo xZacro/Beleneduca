@@ -1,0 +1,2762 @@
+{
+  "fecha": "2026-11-23",
+  "entorno": "localhost:4317; datos ficticios; JSON; vista de perfiles desde Plataforma",
+  "metodo": "Inspeccion DOM de controles y geometria. No equivale al calculo completo de nombres accesibles ni a una evaluacion WCAG completa. Los marcadores de posicion no se cuentan como etiquetas persistentes.",
+  "referencias": [
+    "ISO 9241-210:2019 (principios publicos)",
+    "WCAG 2.2 AA (criterios seleccionados)",
+    "OWASP ASVS 5.0.0 (pruebas existentes de autorizacion)"
+  ],
+  "buildIndexSha256": "eaa1354ffd814c748b8027ff091c1cfd8519f7a3558ce5695c88a6df5db64a6e",
+  "resumenAntes": {
+    "recorridos": 26,
+    "rutas": 17,
+    "controlesSinEtiquetaAsociada": 263,
+    "desbordes": 0,
+    "idsDuplicados": 0
+  },
+  "resumenPosterior": {
+    "recorridos": 66,
+    "rutas": 18,
+    "controlesSinEtiquetaAsociada": 0,
+    "desbordes": 0,
+    "idsDuplicados": 0
+  },
+  "pruebas": {
+    "json": 65,
+    "prisma": 51,
+    "postgresTemporalDetenido": true,
+    "lint": "aprobado",
+    "compilacion": "aprobada"
+  },
+  "antes": [
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Administración de plataforma"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Revisar otros perfiles",
+        "Usuarios y permisos ↗",
+        "Accesos ↗",
+        "Actividad completa ↗",
+        "Equipo administrador",
+        "Ciclos",
+        "¿Reabrir ?"
+      ],
+      "smallButtons": [],
+      "title": "FNI | Administración de plataforma",
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "before",
+      "url": "http://localhost:4317/platform"
+    },
+    {
+      "controls": 9,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Usuarios"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "smallButtons": [],
+      "title": "FNI | Usuarios",
+      "unnamed": [
+        {
+          "placeholder": "Nombre, email o colegio",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Nombre visible",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "usuario@beleneduca.cl",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Mínimo 4 caracteres",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Mínimo 4 caracteres",
+          "tag": "INPUT",
+          "type": "text"
+        }
+      ],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "before",
+      "url": "http://localhost:4317/admin/users"
+    },
+    {
+      "controls": 2,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Accesos"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "smallButtons": [],
+      "title": "FNI | Accesos",
+      "unnamed": [
+        {
+          "placeholder": "Usuario, email, IP o navegador",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        }
+      ],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "before",
+      "url": "http://localhost:4317/admin/sessions"
+    },
+    {
+      "controls": 2,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Actividad"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Solicitudes de acceso"
+      ],
+      "smallButtons": [],
+      "title": "FNI | Actividad",
+      "unnamed": [
+        {
+          "placeholder": "Usuario, email, rol o detalle",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        }
+      ],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "before",
+      "url": "http://localhost:4317/admin/audit"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Seguridad"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "smallButtons": [],
+      "title": "FNI | Seguridad",
+      "unnamed": [
+        {
+          "placeholder": "Tu contraseña actual",
+          "tag": "INPUT",
+          "type": "password"
+        },
+        {
+          "placeholder": "Mínimo 4 caracteres",
+          "tag": "INPUT",
+          "type": "password"
+        },
+        {
+          "placeholder": "Repite la nueva contraseña",
+          "tag": "INPUT",
+          "type": "password"
+        }
+      ],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "before",
+      "url": "http://localhost:4317/account/security"
+    },
+    {
+      "controls": 5,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Panel de Fundación"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Ciclo 2026",
+        "Colegios que requieren atención",
+        "Observaciones y bloqueos",
+        "Configuración del ciclo"
+      ],
+      "smallButtons": [],
+      "title": "FNI | Panel del ciclo",
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "before",
+      "url": "http://localhost:4317/foundation/dashboard"
+    },
+    {
+      "controls": 6,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Colegios"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "smallButtons": [],
+      "title": "FNI | Colegios",
+      "unnamed": [
+        {
+          "placeholder": "Código, nombre, encargado...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        }
+      ],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "before",
+      "url": "http://localhost:4317/foundation/schools?cycleId=2026"
+    },
+    {
+      "controls": 6,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Archivos"
+      ],
+      "smallButtons": [],
+      "title": "FNI | Documentos",
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "before",
+      "url": "http://localhost:4317/foundation/documents"
+    },
+    {
+      "controls": 47,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Formulario - CACE - Colegio Arzobispo Crescente Errazuriz"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "smallButtons": [],
+      "title": "FNI | Formulario del colegio",
+      "unnamed": [
+        {
+          "placeholder": "Buscar indicador...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"Nro. 48 del 10/02/2003\" / \"Página 168\" / \"En papel\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        }
+      ],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "before",
+      "url": "http://localhost:4317/foundation/schools/sch_1/form?cycleId=2026"
+    },
+    {
+      "controls": 245,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Revisión - CACE - Colegio Arzobispo Crescente Errazuriz"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "smallButtons": [],
+      "title": "FNI | Revisión del colegio",
+      "unnamed": [
+        {
+          "placeholder": "Indicador, área, documento, comentario...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Observaciones, hallazgos, bloqueo, solicitud de ajuste...",
+          "tag": "TEXTAREA",
+          "type": "textarea"
+        }
+      ],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "before",
+      "url": "http://localhost:4317/foundation/schools/sch_1/review?cycleId=2026"
+    },
+    {
+      "controls": 12,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos del colegio"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Archivos"
+      ],
+      "smallButtons": [],
+      "title": "FNI | Documentos del colegio",
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "before",
+      "url": "http://localhost:4317/foundation/schools/sch_1/documents?cycleId=2026"
+    },
+    {
+      "controls": 9,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos permanentes"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Archivos"
+      ],
+      "smallButtons": [],
+      "title": "FNI | Documentos del colegio",
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "before",
+      "url": "http://localhost:4317/foundation/schools/sch_1/documents?cycleId=2026&vista=permanentes"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Papelera"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Documentos eliminados"
+      ],
+      "smallButtons": [],
+      "title": "FNI | Documentos del colegio",
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "before",
+      "url": "http://localhost:4317/foundation/schools/sch_1/documents?cycleId=2026&vista=papelera"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Catálogo FNI"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "smallButtons": [],
+      "title": "FNI | Catálogo FNI",
+      "unnamed": [
+        {
+          "placeholder": "Buscar por nombre o código...",
+          "tag": "INPUT",
+          "type": "text"
+        }
+      ],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "before",
+      "url": "http://localhost:4317/foundation/catalog"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Catálogo FNI"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "title": "FNI | Catálogo FNI",
+      "unnamed": [
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Buscar por texto o código...",
+          "tag": "INPUT",
+          "type": "text"
+        }
+      ],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "before",
+      "url": "http://localhost:4317/foundation/catalog"
+    },
+    {
+      "controls": 0,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "ASIS-001"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "title": "FNI | Indicador FNI",
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "before",
+      "url": "http://localhost:4317/foundation/catalog/indicators/asistencia-001"
+    },
+    {
+      "controls": 5,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Panel administrativo"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Cola administrativa",
+        "Gestión de ciclos",
+        "Control documental",
+        "Acciones rápidas",
+        "Actividad reciente"
+      ],
+      "title": "FNI | Panel administrativo",
+      "unnamed": [
+        {
+          "placeholder": "2027",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ciclo 2027",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": null,
+          "tag": "INPUT",
+          "type": "date"
+        },
+        {
+          "placeholder": null,
+          "tag": "INPUT",
+          "type": "date"
+        }
+      ],
+      "width": 1265,
+      "profile": "Administrador",
+      "stage": "before",
+      "url": "http://localhost:4317/admin"
+    },
+    {
+      "controls": 9,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Usuarios"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "title": "FNI | Usuarios",
+      "unnamed": [
+        {
+          "placeholder": "Nombre, email o colegio",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Nombre visible",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "usuario@beleneduca.cl",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Mínimo 4 caracteres",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Mínimo 4 caracteres",
+          "tag": "INPUT",
+          "type": "text"
+        }
+      ],
+      "width": 1265,
+      "profile": "Administrador",
+      "stage": "before",
+      "url": "http://localhost:4317/admin/users"
+    },
+    {
+      "controls": 2,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Accesos"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "title": "FNI | Accesos",
+      "unnamed": [
+        {
+          "placeholder": "Usuario, email, IP o navegador",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        }
+      ],
+      "width": 1265,
+      "profile": "Administrador",
+      "stage": "before",
+      "url": "http://localhost:4317/admin/sessions"
+    },
+    {
+      "controls": 2,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Actividad"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Solicitudes de acceso"
+      ],
+      "title": "FNI | Actividad",
+      "unnamed": [
+        {
+          "placeholder": "Usuario, email, rol o detalle",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        }
+      ],
+      "width": 1265,
+      "profile": "Administrador",
+      "stage": "before",
+      "url": "http://localhost:4317/admin/audit"
+    },
+    {
+      "controls": 0,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Dashboard colegio"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Próximos pasos",
+        "Feedback reciente",
+        "Progreso por área"
+      ],
+      "title": "FNI | Dashboard colegio",
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "before",
+      "url": "http://localhost:4317/school/dashboard?schoolId=sch_1"
+    },
+    {
+      "controls": 47,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Evaluación FNI - CACE - Colegio Arzobispo Crescente Errazuriz"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "title": "FNI | Evaluación FNI",
+      "unnamed": [
+        {
+          "placeholder": null,
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        {
+          "placeholder": "Buscar indicador...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Ej: \"REX 48 / pag. 12 / carpeta fisica\"",
+          "tag": "INPUT",
+          "type": "text"
+        },
+        {
+          "placeholder": "Observaciones, contexto, pendientes...",
+          "tag": "INPUT",
+          "type": "text"
+        }
+      ],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "before",
+      "url": "http://localhost:4317/school/evaluation?cycleId=2026"
+    },
+    {
+      "controls": 11,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Archivos"
+      ],
+      "title": "FNI | Documentos del colegio",
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "before",
+      "url": "http://localhost:4317/school/documents?cycleId=2026"
+    },
+    {
+      "controls": 8,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos permanentes"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Archivos"
+      ],
+      "title": "FNI | Documentos del colegio",
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "before",
+      "url": "http://localhost:4317/school/documents?cycleId=2026&vista=permanentes"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Papelera"
+      ],
+      "scrollWidth": 1265,
+      "sections": [
+        "Documentos eliminados"
+      ],
+      "title": "FNI | Documentos del colegio",
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "before",
+      "url": "http://localhost:4317/school/documents?cycleId=2026&vista=papelera"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Seguridad"
+      ],
+      "scrollWidth": 1265,
+      "sections": [],
+      "title": "FNI | Seguridad",
+      "unnamed": [
+        {
+          "placeholder": "Tu contraseña actual",
+          "tag": "INPUT",
+          "type": "password"
+        },
+        {
+          "placeholder": "Mínimo 4 caracteres",
+          "tag": "INPUT",
+          "type": "password"
+        },
+        {
+          "placeholder": "Repite la nueva contraseña",
+          "tag": "INPUT",
+          "type": "password"
+        }
+      ],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "before",
+      "url": "http://localhost:4317/account/security"
+    }
+  ],
+  "posteriores": [
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Seguridad"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "after",
+      "url": "http://localhost:4317/account/security"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Mi colegio"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "after",
+      "url": "http://localhost:4317/school/dashboard?cycleId=2026"
+    },
+    {
+      "controls": 47,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Evaluación FNI - CACE - Colegio Arzobispo Crescente Errazuriz"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "after",
+      "url": "http://localhost:4317/school/evaluation?cycleId=2026"
+    },
+    {
+      "controls": 11,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "after",
+      "url": "http://localhost:4317/school/documents?cycleId=2026"
+    },
+    {
+      "controls": 8,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos permanentes"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "after",
+      "url": "http://localhost:4317/school/documents?cycleId=2026&vista=permanentes"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Papelera"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "after",
+      "url": "http://localhost:4317/school/documents?cycleId=2026&vista=papelera"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Mi colegio"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "after",
+      "url": "http://localhost:4317/school/dashboard?cycleId=2026"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Mi colegio"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Colegio",
+      "stage": "mobile",
+      "url": "http://localhost:4317/school/dashboard?cycleId=2093"
+    },
+    {
+      "controls": 47,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Evaluación FNI - CACE - Colegio Arzobispo Crescente Errazuriz"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Colegio",
+      "stage": "mobile",
+      "url": "http://localhost:4317/school/evaluation?cycleId=2026"
+    },
+    {
+      "controls": 11,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Colegio",
+      "stage": "mobile",
+      "url": "http://localhost:4317/school/documents?cycleId=2026"
+    },
+    {
+      "controls": 5,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Panel de Fundación"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/dashboard"
+    },
+    {
+      "controls": 6,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Colegios"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/schools?cycleId=2026"
+    },
+    {
+      "controls": 6,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/documents"
+    },
+    {
+      "controls": 47,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Formulario - CACE - Colegio Arzobispo Crescente Errazuriz"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/schools/sch_1/form?cycleId=2026"
+    },
+    {
+      "controls": 245,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Revisión - CACE - Colegio Arzobispo Crescente Errazuriz"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/schools/sch_1/review?cycleId=2026"
+    },
+    {
+      "controls": 12,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos del colegio"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/schools/sch_1/documents?cycleId=2026"
+    },
+    {
+      "controls": 9,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos permanentes"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/schools/sch_1/documents?cycleId=2026&vista=permanentes"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Papelera"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/schools/sch_1/documents?cycleId=2026&vista=papelera"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Catálogo FNI"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/catalog?vista=indicadores"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Catálogo FNI"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "empty-filter",
+      "url": "http://localhost:4317/foundation/catalog?vista=indicadores"
+    },
+    {
+      "controls": 0,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "ASIS-001"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/catalog/indicators/asistencia-001"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Catálogo FNI"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Fundación",
+      "stage": "mobile",
+      "url": "http://localhost:4317/foundation/catalog?vista=indicadores"
+    },
+    {
+      "controls": 6,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Colegios"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Fundación",
+      "stage": "mobile",
+      "url": "http://localhost:4317/foundation/schools?cycleId=2026"
+    },
+    {
+      "controls": 47,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Formulario - CACE - Colegio Arzobispo Crescente Errazuriz"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Fundación",
+      "stage": "mobile",
+      "url": "http://localhost:4317/foundation/schools/sch_1/form?cycleId=2026"
+    },
+    {
+      "controls": 245,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Revisión - CACE - Colegio Arzobispo Crescente Errazuriz"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Fundación",
+      "stage": "mobile",
+      "url": "http://localhost:4317/foundation/schools/sch_1/review?cycleId=2026"
+    },
+    {
+      "controls": 6,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Fundación",
+      "stage": "mobile",
+      "url": "http://localhost:4317/foundation/documents"
+    },
+    {
+      "controls": 5,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Panel de Fundación"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Fundación",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/dashboard?cycleId=2026"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Panel administrativo"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Administrador",
+      "stage": "after",
+      "url": "http://localhost:4317/admin"
+    },
+    {
+      "controls": 8,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Usuarios"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Administrador",
+      "stage": "after",
+      "url": "http://localhost:4317/admin/users"
+    },
+    {
+      "controls": 2,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Accesos"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Administrador",
+      "stage": "after",
+      "url": "http://localhost:4317/admin/sessions"
+    },
+    {
+      "controls": 2,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Actividad"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Administrador",
+      "stage": "after",
+      "url": "http://localhost:4317/admin/audit"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Catálogo FNI"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Administrador",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/catalog?vista=indicadores"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "ASIS-001"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Administrador",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/catalog/indicators/asistencia-001"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "ASIS-001"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Administrador",
+      "stage": "mobile",
+      "url": "http://localhost:4317/foundation/catalog/indicators/asistencia-001"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Panel administrativo"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Administrador",
+      "stage": "mobile",
+      "url": "http://localhost:4317/admin"
+    },
+    {
+      "controls": 8,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Usuarios"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Administrador",
+      "stage": "mobile",
+      "url": "http://localhost:4317/admin/users"
+    },
+    {
+      "controls": 2,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Accesos"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Administrador",
+      "stage": "mobile",
+      "url": "http://localhost:4317/admin/sessions"
+    },
+    {
+      "controls": 2,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Actividad"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Administrador",
+      "stage": "mobile",
+      "url": "http://localhost:4317/admin/audit"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Administración de plataforma"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "after",
+      "url": "http://localhost:4317/platform"
+    },
+    {
+      "controls": 8,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Usuarios"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "after",
+      "url": "http://localhost:4317/admin/users"
+    },
+    {
+      "controls": 2,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Accesos"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "after",
+      "url": "http://localhost:4317/admin/sessions"
+    },
+    {
+      "controls": 2,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Actividad"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "after",
+      "url": "http://localhost:4317/admin/audit"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Seguridad"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "after",
+      "url": "http://localhost:4317/account/security"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Seguridad"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Plataforma",
+      "stage": "mobile",
+      "url": "http://localhost:4317/account/security"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Administración de plataforma"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Plataforma",
+      "stage": "mobile",
+      "url": "http://localhost:4317/platform"
+    },
+    {
+      "controls": 8,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Usuarios"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Plataforma",
+      "stage": "mobile",
+      "url": "http://localhost:4317/admin/users"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "FNI"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Acceso",
+      "stage": "mobile",
+      "url": "http://localhost:4317/login"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "FNI"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Acceso",
+      "stage": "recovery",
+      "url": "http://localhost:4317/login"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Ingresa a la plataforma"
+      ],
+      "scrollWidth": 320,
+      "unnamed": [],
+      "width": 320,
+      "profile": "Acceso",
+      "stage": "mobile-after",
+      "url": "http://localhost:4317/login"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Ingresa a la plataforma"
+      ],
+      "scrollWidth": 1280,
+      "unnamed": [],
+      "width": 1280,
+      "profile": "Acceso",
+      "stage": "after",
+      "url": "http://localhost:4317/login"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Administración de plataforma"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "login-return",
+      "url": "http://localhost:4317/platform"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Catálogo FNI"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "after",
+      "url": "http://localhost:4317/foundation/catalog?vista=areas"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Catálogo FNI"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Plataforma",
+      "stage": "mobile-areas",
+      "url": "http://localhost:4317/foundation/catalog?vista=areas"
+    },
+    {
+      "controls": 8,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Usuarios"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Administrador",
+      "stage": "final",
+      "url": "http://localhost:4317/admin/users"
+    },
+    {
+      "controls": 2,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Actividad"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Administrador",
+      "stage": "final",
+      "url": "http://localhost:4317/admin/audit"
+    },
+    {
+      "controls": 5,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Panel de Fundación"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Fundación",
+      "stage": "mobile-final",
+      "url": "http://localhost:4317/foundation/dashboard"
+    },
+    {
+      "controls": 12,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos del colegio"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Fundación",
+      "stage": "mobile-final",
+      "url": "http://localhost:4317/foundation/schools/sch_1/documents?cycleId=2026"
+    },
+    {
+      "controls": 9,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos permanentes"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Fundación",
+      "stage": "mobile-final",
+      "url": "http://localhost:4317/foundation/schools/sch_1/documents?cycleId=2026&vista=permanentes"
+    },
+    {
+      "controls": 3,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Papelera"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Fundación",
+      "stage": "mobile-final",
+      "url": "http://localhost:4317/foundation/schools/sch_1/documents?cycleId=2026&vista=papelera"
+    },
+    {
+      "controls": 5,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Panel de Fundación"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Fundación",
+      "stage": "final",
+      "url": "http://localhost:4317/foundation/dashboard?cycleId=2026"
+    },
+    {
+      "controls": 245,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Revisión - CACE - Colegio Arzobispo Crescente Errazuriz"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Fundación",
+      "stage": "final-labels",
+      "url": "http://localhost:4317/foundation/schools/sch_1/review?cycleId=2026"
+    },
+    {
+      "controls": 8,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Documentos permanentes"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Colegio",
+      "stage": "mobile-final",
+      "url": "http://localhost:4317/school/documents?cycleId=2026&vista=permanentes"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Papelera"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Colegio",
+      "stage": "mobile-final",
+      "url": "http://localhost:4317/school/documents?cycleId=2026&vista=papelera"
+    },
+    {
+      "controls": 47,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Evaluación FNI - CACE - Colegio Arzobispo Crescente Errazuriz"
+      ],
+      "scrollWidth": 305,
+      "unnamed": [],
+      "width": 305,
+      "profile": "Colegio",
+      "stage": "final-labels",
+      "url": "http://localhost:4317/school/evaluation?cycleId=2026"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Mi colegio"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Colegio",
+      "stage": "final",
+      "url": "http://localhost:4317/school/dashboard?cycleId=2026"
+    },
+    {
+      "controls": 1,
+      "dialogs": 0,
+      "duplicateIds": [],
+      "h1": [
+        "Administración de plataforma"
+      ],
+      "scrollWidth": 1265,
+      "unnamed": [],
+      "width": 1265,
+      "profile": "Plataforma",
+      "stage": "final",
+      "url": "http://localhost:4317/platform"
+    }
+  ],
+  "ultimoAjuste": "Refuerzo de prioridad del selector CSS de foco, comprobado en codigo, lint y compilacion despues del recorrido. No cambia destinos, etiquetas ni geometria."
+}

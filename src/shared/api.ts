@@ -1,3 +1,5 @@
+import { getActiveProfilePreview, isProfilePreviewDemoWriteRequest, isProfilePreviewReadRequest, profilePreviewRules } from "./profilePreviewState";
+
 // Un solo cliente para toda la app: aqui se resuelven URL, credenciales y errores.
 const API_BASE = import.meta.env.VITE_API_BASE ?? "/api";
 const DEV_API_FALLBACK_ORIGIN = import.meta.env.VITE_DEV_API_FALLBACK_ORIGIN?.trim();
@@ -46,9 +48,10 @@ export class ApiError extends Error {
 
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
+  responseType?: "json" | "blob";
 };
 
-async function parseResponse<T>(path: string, response: Response): Promise<T> {
+async function parseResponse<T>(path: string, response: Response, responseType: "json" | "blob" = "json"): Promise<T> {
   if (!response.ok) {
     let message: string | undefined;
 
@@ -67,14 +70,27 @@ async function parseResponse<T>(path: string, response: Response): Promise<T> {
     return undefined as T;
   }
 
-  return response.json() as Promise<T>;
+  return (responseType === "blob" ? response.blob() : response.json()) as Promise<T>;
 }
 
 export async function apiRequest<TResponse, TBody = unknown>(
   path: string,
   options: RequestOptions & { body?: TBody } = {}
 ): Promise<TResponse> {
+  const { responseType, ...fetchOptions } = options;
   const headers = new Headers(options.headers);
+  const preview = getActiveProfilePreview();
+  if (preview) {
+    if (!isProfilePreviewReadRequest((options.method ?? "GET").toUpperCase(), path) && !isProfilePreviewDemoWriteRequest((options.method ?? "GET").toUpperCase(), path)) {
+      throw new ApiError(path, 403, profilePreviewRules.readOnlyMessage);
+    }
+    // La sesion real se sincroniza aun si la seleccion de colegio queda obsoleta.
+    if (!path.startsWith("/auth/") && path.split("?")[0] !== "/me") {
+      headers.set(profilePreviewRules.roleHeader, preview.role);
+      if (preview.schoolId) headers.set(profilePreviewRules.schoolHeader, preview.schoolId);
+      if (preview.allowChanges) headers.set(profilePreviewRules.editHeader, "1");
+    }
+  }
   let body: BodyInit | undefined;
 
   // Serializamos JSON solo cuando el payload no es un tipo binario o de formulario.
@@ -96,7 +112,7 @@ export async function apiRequest<TResponse, TBody = unknown>(
   }
 
   const requestInit: RequestInit = {
-    ...options,
+    ...fetchOptions,
     body,
     headers,
     credentials: "include",
@@ -131,7 +147,7 @@ export async function apiRequest<TResponse, TBody = unknown>(
     }
   }
 
-  return parseResponse<TResponse>(path, response);
+  return parseResponse<TResponse>(path, response, responseType);
 }
 
 export async function apiGet<T>(path: string): Promise<T> {

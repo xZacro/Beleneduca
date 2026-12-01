@@ -1,0 +1,50 @@
+{
+  "id": "UX-CARGA-MULTIPLE-20261201",
+  "date": "2026-12-01",
+  "environment": "Demostración local JSON, 127.0.0.1:4318",
+  "productionDeployed": false,
+  "scope": ["Documentos central", "Documentos por ciclo", "Agregar PDF de evaluación, formulario y revisión mediante componente compartido"],
+  "limits": { "maxFilesPerGroup": 100, "maxBytesPerPdf": 10000000, "maxValidBytesPerGroup": 100000000, "newServerOrDatabaseContract": false },
+  "testsRun": { "jsonAndUnitPassed": 98, "failed": 0, "newQueueTests": 6, "lint": "passed", "typescriptAndViteBuild": "passed", "prismaRerun": false, "reason": "Cambios exclusivos del cliente. Los 60 casos previos están registrados en QA 49, sin extender su alcance." },
+  "queueTests": ["Selección acumulativa y archivo repetido", "Límites preservan selección anterior", "Secuencia y exclusión de inválidos", "Respuesta perdida conserva la clave al reintentar y omite confirmados", "Detener termina el archivo en curso; continuar envía solo pendientes", "Rechazo de permisos detiene el grupo"],
+  "browser": {
+    "owner": "ebravo@outlook.cl",
+    "commonDestination": "CACE / 2026 / infraestructura-001",
+    "nativeChooserMultiple": true,
+    "duplicateSelection": "Reelegir Ejemplo 1 mantiene cuatro filas y avisa que ya estaba seleccionado",
+    "partialUpload": {
+      "selected": ["Ejemplo 1 - carga múltiple.pdf", "Ejemplo 2 - carga múltiple.pdf", "Archivo vacío - prueba.pdf", "Archivo dañado - prueba.pdf"],
+      "result": "Dos PDF cargados, vacío excluido antes de enviar y PDF dañado rechazado por API con error en su fila",
+      "retry": "Reintentar pendientes (1) conserva exactamente dos PDF guardados; no repite confirmados",
+      "finish": "Quitar las filas defectuosas y Listo cierra y muestra dos PDF subidos correctamente"
+    },
+    "schoolForm": "Colegio/CACE con edición de demo: Agregar PDF abre destino preseleccionado; Ejemplo 3 se carga y aparece como evidencia al pulsar Listo",
+    "finalFileChooserButton": "Seleccionar archivos probado con tres PDF; lista de tres y Subir 3 PDF; cancelado sin nuevas cargas",
+    "responsive": {
+      "viewportWidth": 320,
+      "documentWidth": 305,
+      "documentScrollWidth": 305,
+      "dialogWidth": 256,
+      "dialogScrollWidth": 256,
+      "submitHeight": 44,
+      "stickySubmitBottom": 759,
+      "viewportHeight": 800,
+      "viewportReset": true
+    },
+    "keyboard": ["Tab desde Subir vuelve a Área", "Shift+Tab desde Área vuelve a Subir", "Quitar todos devuelve foco a Seleccionar archivos y deshabilita carga vacía", "Escape cierra y devuelve foco a Subir documento"],
+    "finalState": "Plataforma / Documentos, cinco PDF originales de dos colegios, filtros vacíos, sin selección, sin vista simulada ni diálogo",
+    "consoleErrorsObserved": 0
+  },
+  "preservation": {
+    "auxiliaryUploadedPdfs": 3,
+    "finalAuxiliaryState": "Papelera recuperable, sin borrado permanente",
+    "originalCatalogPdfs": 5,
+    "presentationPdfsNotPreloaded": 9,
+    "finalPreparationFilesCompared": 16,
+    "comparisonExcludes": "Fecha operativa del almacenamiento, historial/sesiones y copia de integridad que cambian durante los ensayos"
+  },
+  "guide": { "pages": 4, "updatedPage": 2, "rendered": true, "desktopMatchingFiles": 13, "previousCopyPreserved": true },
+  "screenshot": "fni-carga-multiple.jpg",
+  "pending": ["Prueba representativa con grupos grandes y red real", "Validación con personas de Colegio y Fundación y accesibilidad completa", "Publicación con aprobación en Hostinger"],
+  "explicitLimits": ["La cola solo se conserva mientras la ventana está abierta; no se ofrece reanudación tras recargar", "Permanentes y reemplazos continúan con su flujo individual", "La selección repetida se detecta por metadatos, no por hash de todo el repositorio", "No se ha probado carga de 100 matrículas reales en producción"]
+}

@@ -74,6 +74,9 @@ async function exportPrismaBackup(targetDir) {
       indicators,
       workspaces,
       responses,
+      indicatorEvidence,
+      permanentDocuments,
+      documentRequirements,
       reviews,
       sessions,
       auditEvents,
@@ -86,6 +89,9 @@ async function exportPrismaBackup(targetDir) {
       prisma.indicator.findMany({ orderBy: [{ areaId: "asc" }, { sortOrder: "asc" }] }),
       prisma.fniWorkspace.findMany({ orderBy: [{ cycleId: "asc" }, { schoolId: "asc" }] }),
       prisma.indicatorResponse.findMany({ orderBy: [{ workspaceId: "asc" }, { indicatorId: "asc" }] }),
+      prisma.indicatorEvidence.findMany({ orderBy: { id: "asc" } }),
+      prisma.permanentDocument.findMany({ orderBy: { id: "asc" } }),
+      prisma.indicatorDocumentRequirement.findMany({ orderBy: [{ workspaceId: "asc" }, { indicatorId: "asc" }] }),
       prisma.indicatorReview.findMany({ orderBy: [{ workspaceId: "asc" }, { indicatorId: "asc" }] }),
       prisma.userSession.findMany({ orderBy: { createdAt: "desc" } }),
       prisma.auditEvent.findMany({ orderBy: { at: "desc" } }),
@@ -103,6 +109,9 @@ async function exportPrismaBackup(targetDir) {
         indicators: indicators.length,
         workspaces: workspaces.length,
         responses: responses.length,
+        indicatorEvidence: indicatorEvidence.length,
+        permanentDocuments: permanentDocuments.length,
+        documentRequirements: documentRequirements.length,
         reviews: reviews.length,
         sessions: sessions.length,
         auditEvents: auditEvents.length,
@@ -116,6 +125,9 @@ async function exportPrismaBackup(targetDir) {
         indicators,
         workspaces,
         responses,
+        indicatorEvidence,
+        permanentDocuments,
+        documentRequirements,
         reviews,
         sessions,
         auditEvents,
@@ -129,12 +141,14 @@ async function exportPrismaBackup(targetDir) {
       path.join(dataDir, "documents.json"),
       path.join(targetDir, "documents.json")
     );
+    const copiedAuditProof = await copyIfExists(path.join(dataDir, "audit-proof"), path.join(targetDir, "audit-proof"));
 
     return {
       storage: "prisma",
       sourceDataDir: dataDir,
       copiedDocuments,
       copiedDocumentMetadata,
+      copiedAuditProof,
       counts: payload.counts,
     };
   } finally {

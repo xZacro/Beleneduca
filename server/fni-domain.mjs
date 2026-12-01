@@ -145,7 +145,7 @@ export function defaultIndicatorResponse() {
     answers: {},
     documentRef: "",
     comments: "",
-    file: null,
+    files: [],
     updatedAt: null,
   };
 }
@@ -420,7 +420,7 @@ export function statusFromPct(pct) {
 }
 
 export function hasEvidence(response) {
-  return Boolean(response?.file || response?.documentRef?.trim() || response?.comments?.trim());
+  return Boolean(response?.files?.length || response?.file || response?.documentRef?.trim() || response?.comments?.trim());
 }
 
 // Usa todos los timestamps relevantes para ordenar actividad real del workspace.
@@ -429,7 +429,11 @@ export function getLastActivityAt(workspace) {
 
   Object.values(workspace.responses).forEach((response) => {
     if (response?.updatedAt) timestamps.push(response.updatedAt);
+    if (response?.documentRequirement?.updatedAt) timestamps.push(response.documentRequirement.updatedAt);
     if (response?.file?.uploadedAt) timestamps.push(response.file.uploadedAt);
+    for (const file of response?.files ?? []) {
+      if (file.uploadedAt) timestamps.push(file.uploadedAt);
+    }
   });
 
   Object.values(workspace.reviews).forEach((review) => {
@@ -492,7 +496,7 @@ export function buildFoundationSchoolRows({
 
       if (row.review?.status === "observado") observedCount += 1;
       if (row.review?.status === "bloqueado") blockingCount += 1;
-      if (row.indicator.hasDocumentFields && !hasEvidence(row.response)) missingEvidenceCount += 1;
+      if (row.indicator.hasDocumentFields && !row.response.documentRequirement?.notApplicable && !hasEvidence(row.response)) missingEvidenceCount += 1;
     }
 
     const completionPct = total > 0 ? Math.round((completeCount / total) * 100) : 0;
@@ -506,6 +510,7 @@ export function buildFoundationSchoolRows({
       cycleId,
       completionPct,
       status: deriveFoundationStatus(workspace, observedCount, blockingCount, completionPct),
+      submissionStatus: workspace.submission.status,
       lastActivityAt: getLastActivityAt(workspace),
       pendingCount,
       observedCount,

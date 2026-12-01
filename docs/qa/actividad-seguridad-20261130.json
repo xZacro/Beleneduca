@@ -1,0 +1,85 @@
+{
+  "id": "UX-ACTIVIDAD-20261130",
+  "date": "2026-11-30",
+  "localOnly": true,
+  "baseUrl": "http://127.0.0.1:4318",
+  "checks": [
+    {
+      "check": "Paginación",
+      "result": "Página 2 de 2 accesible con historial anterior; 27 registros."
+    },
+    {
+      "check": "Consulta y descarga",
+      "result": "Ver PDF y descarga individual generan dos registros nuevos con nombre original, Emanuel Bravo, colegio CACE, ciclo 2026 y entrega por el servidor."
+    },
+    {
+      "check": "Filtros y detalle",
+      "result": "Búsqueda de Anexo + Descarga de PDF devuelve un registro, reinicia página y detalle se abre con Enter."
+    },
+    {
+      "check": "Señales",
+      "result": "Criterios de 10 minutos visibles por teclado; sin acusación ni bloqueo automático. No se crearon eventos ficticios para activar señales en la demo principal."
+    },
+    {
+      "check": "Auditoría de plataforma",
+      "result": "Cuarta vista disponible para cuenta de Plataforma, con registros de acceso, documentos y consulta de historial."
+    },
+    {
+      "check": "Recuperación de acceso",
+      "result": "Solicitudes trasladadas a Accesos; estado vacío compacto y 0 pendientes, sin efectuar recuperaciones."
+    },
+    {
+      "check": "Administrador en consulta",
+      "result": "Tres vistas visibles, sin Auditoría general y con aviso Solo lectura."
+    },
+    {
+      "check": "Móvil Administrador",
+      "result": "320 px: filtros de 44 px, vistas apiladas y registro con detalle expandido sin desborde horizontal."
+    },
+    {
+      "check": "1024 px",
+      "result": "Historial de Administrador sin desborde horizontal."
+    },
+    {
+      "check": "Móvil Plataforma",
+      "result": "320 px: cuatro vistas y documentos sin desborde, botones de 44 px, perfil real recuperado."
+    },
+    {
+      "check": "Fechas inválidas",
+      "result": "Cambio de fecha con teclado produce período invertido: error comprensible y datos anteriores ocultos. La escritura programática inicial no confirmó el cambio hasta usar teclado; no se computa como prueba válida."
+    },
+    {
+      "check": "Versión final",
+      "result": "Tras recargar: 1 registro en singular, nombre de indicador legible, 2 registros de Anexo al quitar filtro de acción, sin vista simulada."
+    },
+    {
+      "check": "Seguimiento final",
+      "result": "Filtro CACE muestra un colegio, formulario en borrador, 78 pendientes y 0 cambios de cuentas Colegio. Las aperturas del dueño no se presentan como trabajo del colegio."
+    },
+    {
+      "check": "Escritorio",
+      "result": "1280 px: filtros alineados por fila y de 44 px; 13 colegios disponibles, sin desborde. Capturas completas revisadas."
+    }
+  ],
+  "finalState": {
+    "dialogs": 0,
+    "documentWidth": 1265,
+    "preview": false,
+    "school": "",
+    "schools": 13,
+    "search": "",
+    "selectedView": "Seguimiento de colegios",
+    "viewport": 1280
+  },
+  "screenshots": [
+    "C:/Users/tokyotech/.codex/visualizations/2026/11/08/01a1bbb1-f415-7522-b3f9-c50c408469d3/fni-actividad-historial-documentos.jpg",
+    "C:/Users/tokyotech/.codex/visualizations/2026/11/08/01a1bbb1-f415-7522-b3f9-c50c408469d3/fni-actividad-seguimiento-colegios.jpg"
+  ],
+  "limits": [
+    "Inspección técnica con datos ficticios; validación con usuarios pendiente.",
+    "Administrador comprobado en vista de consulta; permisos reales también probados mediante API.",
+    "No se completaron recuperaciones de acceso ni se cambiaron cuentas o contraseñas.",
+    "No se activaron señales con eventos artificiales en la demostración principal; los casos positivos se verificaron en entornos aislados.",
+    "No se publicaron cambios ni se inspeccionó Hostinger."
+  ]
+}

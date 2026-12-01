@@ -2,8 +2,9 @@ import "dotenv/config";
 
 import { createPrismaClient } from "../server/prisma-client.mjs";
 import { hashPassword } from "../server/fni-passwords.mjs";
+import { assertNewPassword } from "../server/fni-password-policy.mjs";
 
-const VALID_ROLES = new Set(["FUNDACION", "COLEGIO", "ADMIN"]);
+const VALID_ROLES = new Set(["FUNDACION", "COLEGIO", "ADMIN", "PLATFORM_ADMIN"]);
 const VALID_STATUSES = new Set(["ACTIVE", "INVITED", "DISABLED"]);
 
 function parseArgs(argv) {
@@ -51,7 +52,7 @@ function parseRoles(value) {
 
   for (const role of roles) {
     if (!VALID_ROLES.has(role)) {
-      throw new Error(`Rol invalido: ${role}. Usa FUNDACION, COLEGIO o ADMIN.`);
+      throw new Error(`Rol invalido: ${role}. Usa FUNDACION, COLEGIO, ADMIN o PLATFORM_ADMIN.`);
     }
   }
 
@@ -110,6 +111,8 @@ async function main() {
         "Para crear un usuario nuevo debes indicar --password. En usuarios existentes es opcional."
       );
     }
+
+    if (password) assertNewPassword(password);
 
     const passwordHash = password
       ? hashPassword(password)

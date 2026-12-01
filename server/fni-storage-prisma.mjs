@@ -1,5 +1,6 @@
 import {
   buildFoundationSchoolRows,
+  defaultIndicatorResponse,
   defaultSubmissionRecord,
   defaultWorkspace,
   DEMO_SCHOOLS,
@@ -9,7 +10,17 @@ import {
   toDateOrNull,
   toIsoOrNull,
 } from "./fni-domain.mjs";
-import { buildDocumentDownloadUrl } from "./fni-documents.mjs";
+import {
+  assertEvidenceEditable,
+  DocumentError,
+  getLegacyDocumentId,
+  serializeEvidence,
+  serializePermanentDocument,
+} from "./fni-documents.mjs";
+import { assertPermanentDeletionPlan, buildPermanentDeletionPlan } from "./fni-permanent-deletion.mjs";
+import { assertCatalogDeletionPlan, buildCatalogDeletionPlan, buildDocumentCatalog } from "./fni-document-catalog.mjs";
+import { assertRestorable, clearedTrashFields, serializeTrashItem, trashFields } from "./fni-document-recovery.mjs";
+import { assertPdfRequired, assertRequirementCurrent, nextRequirementTime, serializeDocumentRequirement } from "./fni-document-requirements.mjs";
 import { seedReferenceData } from "./fni-reference-data.mjs";
 import { createPrismaClient } from "./prisma-client.mjs";
 
@@ -85,73 +96,19 @@ function workspaceReviewStatusToDb(status) {
   }
 }
 
-function parseFileHref(value) {
-  if (!value || typeof value !== "string") return null;
-  return value.startsWith("http://") ||
-    value.startsWith("https://") ||
-    value.startsWith("data:") ||
-    value.startsWith("/")
-    ? value
-    : null;
-}
-
-function parseDocumentIdFromStorageKey(value) {
-  if (!value || typeof value !== "string" || !value.startsWith("doc:")) return null;
-  return value.slice(4).trim() || null;
-}
-
-function filePayloadToColumns(file) {
-  if (!file || typeof file !== "object") {
-    return {
-      fileName: null,
-      fileMimeType: null,
-      fileSizeBytes: null,
-      fileStorageKey: null,
-      uploadedAt: null,
-    };
-  }
-
-  const href =
-    parseFileHref(file.downloadUrl) ??
-    parseFileHref(file.dataUrl) ??
-    (typeof file.id === "string" && file.id.trim() ? `doc:${file.id.trim()}` : null);
-
-  return {
-    fileName: typeof file.name === "string" ? file.name : null,
-    fileMimeType: typeof file.type === "string" ? file.type : null,
-    fileSizeBytes: typeof file.size === "number" ? Math.max(0, Math.round(file.size)) : null,
-    fileStorageKey: href,
-    uploadedAt: toDateOrNull(file.uploadedAt),
-  };
-}
-
 function mapResponseRowToApi(row) {
-  const documentId = parseDocumentIdFromStorageKey(row.fileStorageKey);
-  const file = row.fileName
-    ? {
-        id: documentId,
-        name: row.fileName,
-        type: row.fileMimeType ?? "application/pdf",
-        size: row.fileSizeBytes ?? 0,
-        uploadedAt:
-          toIsoOrNull(row.uploadedAt) ??
-          toIsoOrNull(row.updatedAt) ??
-          new Date().toISOString(),
-        downloadUrl:
-          documentId != null
-            ? buildDocumentDownloadUrl(documentId)
-            : parseFileHref(row.fileStorageKey),
-      }
-    : null;
-
   return {
     answers: isRecord(row.answers) ? row.answers : {},
     documentRef: row.documentRef ?? "",
     comments: row.comments ?? "",
-    file,
+    files: [],
+    file: null,
     updatedAt: toIsoOrNull(row.updatedAt),
   };
 }
+
+const evidenceOrder = [{ uploadedAt: "asc" }, { id: "asc" }];
+const workspaceEvidence = { where: { deletedAt: null }, orderBy: evidenceOrder };
 
 function mapReviewRowToApi(row) {
   return {
@@ -168,6 +125,15 @@ function mapWorkspaceToSnapshot(workspace) {
   const responses = Object.fromEntries(
     (workspace.responses ?? []).map((row) => [row.indicatorId, mapResponseRowToApi(row)])
   );
+  for (const evidence of workspace.evidences ?? []) {
+    const response = responses[evidence.indicatorId] ??= defaultIndicatorResponse();
+    response.files.push(serializeEvidence(evidence));
+    response.file = response.files[0];
+  }
+  for (const row of workspace.documentRequirements ?? []) {
+    const response = responses[row.indicatorId] ??= defaultIndicatorResponse();
+    response.documentRequirement = serializeDocumentRequirement(row);
+  }
 
   const reviews = Object.fromEntries(
     (workspace.reviews ?? []).map((row) => [row.indicatorId, mapReviewRowToApi(row)])
@@ -390,6 +356,8 @@ async function refreshWorkspaceState(tx, workspaceId) {
         },
       },
       responses: true,
+      evidences: workspaceEvidence,
+      documentRequirements: true,
       reviews: {
         include: {
           reviewedBy: {
@@ -452,7 +420,6 @@ async function replaceResponses(tx, workspaceId, responses) {
 
   for (const [indicatorId, response] of incomingEntries) {
     const payload = isRecord(response) ? response : {};
-    const fileColumns = filePayloadToColumns(payload.file);
 
     await tx.indicatorResponse.upsert({
       where: {
@@ -465,7 +432,6 @@ async function replaceResponses(tx, workspaceId, responses) {
         answers: isRecord(payload.answers) ? payload.answers : {},
         documentRef: typeof payload.documentRef === "string" ? payload.documentRef : "",
         comments: typeof payload.comments === "string" ? payload.comments : "",
-        ...fileColumns,
         updatedAt: toDateOrNull(payload.updatedAt) ?? new Date(),
       },
       create: {
@@ -474,11 +440,79 @@ async function replaceResponses(tx, workspaceId, responses) {
         answers: isRecord(payload.answers) ? payload.answers : {},
         documentRef: typeof payload.documentRef === "string" ? payload.documentRef : "",
         comments: typeof payload.comments === "string" ? payload.comments : "",
-        ...fileColumns,
         updatedAt: toDateOrNull(payload.updatedAt) ?? new Date(),
       },
     });
   }
+}
+
+async function editWorkspaceEvidence(prisma, ref, schoolUser, edit, { permanentLibrary = false } = {}) {
+  return prisma.$transaction(async (tx) => {
+    if (permanentLibrary) await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${"fni-permanent:" + ref.schoolId}, 0))`;
+    const [cycle] = await tx.$queryRaw`
+      SELECT status, closed_at AS "closedAt" FROM cycles WHERE id = ${ref.cycleId} FOR SHARE
+    `;
+    assertEvidenceEditable({ cycle });
+    const school = await tx.school.findUnique({ where: { id: ref.schoolId }, select: { id: true } });
+    if (!school) throw new DocumentError(404, "No se encontró el colegio.");
+    await tx.fniWorkspace.createMany({ data: ref, skipDuplicates: true });
+    const [workspace] = await tx.$queryRaw`
+      SELECT id, submission_status AS "submissionStatus" FROM fni_workspaces
+      WHERE school_id = ${ref.schoolId} AND cycle_id = ${ref.cycleId} FOR UPDATE
+    `;
+    assertEvidenceEditable({ cycle, submissionStatus: workspace.submissionStatus, schoolUser });
+    const result = await edit(tx, workspace.id);
+    if (result.changed) await refreshWorkspaceState(tx, workspace.id);
+    return result;
+  });
+}
+
+async function editEvidence(prisma, ref, indicatorId, schoolUser, edit, { removing = false, permanentLibrary = false, allowNotApplicable = false } = {}) {
+  return editWorkspaceEvidence(prisma, ref, schoolUser, async (tx, workspaceId) => {
+    const indicator = await tx.indicator.findUnique({ where: { id: indicatorId }, select: { hasDocumentFields: true } });
+    if (!indicator?.hasDocumentFields && !removing) {
+      throw new DocumentError(404, "El indicador no admite evidencias.");
+    }
+    const scope = { workspaceId, indicatorId, deletedAt: null };
+    if (!removing && !allowNotApplicable) assertPdfRequired(await tx.indicatorDocumentRequirement.findUnique({ where: { workspaceId_indicatorId: { workspaceId, indicatorId } } }));
+    const result = await edit(tx, scope);
+    const rows = await tx.indicatorEvidence.findMany({ where: scope, orderBy: evidenceOrder });
+    return { ...result, files: rows.map(serializeEvidence) };
+  }, { permanentLibrary });
+}
+
+const evidenceScope = { workspace: { select: { schoolId: true, cycleId: true } } };
+const permanentVersion = { successor: { select: { id: true } } };
+
+async function documentCatalog(tx, schoolIds = []) {
+  const schoolScope = schoolIds.length ? { schoolId: { in: schoolIds } } : {};
+  const schoolFields = { id: true, code: true, name: true };
+  const [evidences, permanents] = await Promise.all([
+    tx.indicatorEvidence.findMany({ where: { deletedAt: null, workspace: schoolScope }, include: {
+      workspace: { include: { school: { select: schoolFields }, cycle: true } },
+      indicator: { include: { area: { select: { id: true, name: true } } } },
+    } }),
+    tx.permanentDocument.findMany({ where: { ...schoolScope, OR: [{ deletedAt: null }, { evidences: { some: { deletedAt: null } } }] },
+      include: { ...permanentVersion, school: { select: schoolFields } } }),
+  ]);
+  return buildDocumentCatalog({
+    schools: [...evidences.map((row) => row.workspace.school), ...permanents.map((row) => row.school)],
+    cycles: evidences.map((row) => row.workspace.cycle),
+    indicators: evidences.map((row) => ({ ...row.indicator, areaName: row.indicator.area.name })),
+    evidences: evidences.map((row) => ({ ...row, schoolId: row.workspace.schoolId, cycleId: row.workspace.cycleId })), permanents,
+  });
+}
+
+async function permanentDeletionPlan(tx, schoolId, ids) {
+  const documents = await tx.permanentDocument.findMany({ where: { id: { in: ids }, schoolId }, include: permanentVersion });
+  const rows = await tx.indicatorEvidence.findMany({ where: { permanentDocumentId: { in: ids } }, include: {
+    indicator: { select: { name: true } }, workspace: { include: { cycle: true } },
+  } });
+  const uses = rows.map((row) => ({ ...row, schoolId: row.workspace.schoolId, indicatorLabel: row.indicator.name,
+    cycleId: row.workspace.cycleId, cycleName: row.workspace.cycle.name,
+    preserved: Boolean(row.workspace.cycle.closedAt) || ["CLOSED", "ARCHIVED"].includes(row.workspace.cycle.status),
+  }));
+  return buildPermanentDeletionPlan(schoolId, ids, documents, uses);
 }
 
 async function replaceReviews(tx, workspaceId, reviews) {
@@ -648,6 +682,42 @@ export function createPrismaStorage() {
     // Prisma implementa el mismo contrato de storage que el modo JSON.
     mode: "prisma",
     description: "PostgreSQL via Prisma",
+    async listDocumentCatalog(schoolId) {
+      return getClient().$transaction((tx) => documentCatalog(tx, schoolId ? [schoolId] : []), { isolationLevel: "RepeatableRead" });
+    },
+    async previewCatalogDeletion(selected) {
+      return getClient().$transaction(async (tx) => buildCatalogDeletionPlan(await documentCatalog(tx), selected), { isolationLevel: "RepeatableRead" });
+    },
+    async deleteCatalogDocuments(selected, token, deletedByName) {
+      return getClient().$transaction(async (tx) => {
+        const permanentIds = selected.filter((row) => row.kind === "permanent").map((row) => row.id);
+        const evidenceIds = selected.filter((row) => row.kind === "evidence").map((row) => row.id);
+        const [roots, evidence] = await Promise.all([
+          tx.permanentDocument.findMany({ where: { id: { in: permanentIds } }, select: { schoolId: true } }),
+          tx.indicatorEvidence.findMany({ where: { id: { in: evidenceIds } }, include: evidenceScope }),
+        ]);
+        const schoolIds = [...new Set([...roots.map((row) => row.schoolId), ...evidence.map((row) => row.workspace.schoolId)])].sort();
+        for (const schoolId of schoolIds) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"fni-permanent:" + schoolId}, 0))`;
+        const uses = await tx.indicatorEvidence.findMany({ where: { OR: [{ id: { in: evidenceIds } }, { permanentDocumentId: { in: permanentIds } }] }, include: evidenceScope });
+        for (const cycleId of [...new Set(uses.map((row) => row.workspace.cycleId))].sort()) {
+          await tx.$queryRaw`SELECT id FROM cycles WHERE id = ${cycleId} FOR SHARE`;
+        }
+        for (const workspaceId of [...new Set(uses.map((row) => row.workspaceId))].sort()) {
+          await tx.$queryRaw`SELECT id FROM fni_workspaces WHERE id = ${workspaceId} FOR UPDATE`;
+        }
+        for (const schoolId of schoolIds) await tx.$queryRaw`SELECT id FROM schools WHERE id = ${schoolId} FOR UPDATE`;
+        const plan = buildCatalogDeletionPlan(await documentCatalog(tx, schoolIds), selected);
+        assertCatalogDeletionPlan(plan, token);
+        const removedUses = plan.documents.filter((row) => row.kind === "permanent").flatMap((row) => row.uses.filter((use) => !use.closed));
+        await tx.indicatorEvidence.deleteMany({ where: { id: { in: removedUses.map((use) => use.evidenceId) } } });
+        const fields = trashFields(deletedByName);
+        await tx.indicatorEvidence.updateMany({ where: { id: { in: evidenceIds } }, data: fields });
+        await tx.permanentDocument.updateMany({ where: { id: { in: permanentIds } }, data: fields });
+        const changed = new Set([...evidenceIds, ...removedUses.map((use) => use.evidenceId)]);
+        for (const workspaceId of [...new Set(uses.filter((row) => changed.has(row.id)).map((row) => row.workspaceId))]) await refreshWorkspaceState(tx, workspaceId);
+        return plan;
+      }, { timeout: 20_000 });
+    },
     async init() {
       await getClient().$connect();
     },
@@ -670,6 +740,14 @@ export function createPrismaStorage() {
         workspaceCount,
       };
     },
+    async countDocuments() {
+      const prisma = getClient();
+      const [annual, permanent] = await Promise.all([
+        prisma.indicatorEvidence.count({ where: { legacyStorageKey: null, permanentDocumentId: null, OR: [{ deletedAt: null }, { restoreUntil: { not: null } }] } }),
+        prisma.permanentDocument.count({ where: { OR: [{ deletedAt: null }, { restoreUntil: { not: null } }, { evidences: { some: {} } }] } }),
+      ]);
+      return annual + permanent;
+    },
     async close() {
       if (prisma) {
         await prisma.$disconnect();
@@ -686,6 +764,8 @@ export function createPrismaStorage() {
         },
         include: {
           responses: true,
+          evidences: workspaceEvidence,
+          documentRequirements: true,
           reviews: {
             include: {
               reviewedBy: {
@@ -706,6 +786,232 @@ export function createPrismaStorage() {
         const workspace = await ensureWorkspace(tx, ref);
         await replaceResponses(tx, workspace.id, responses);
         await refreshWorkspaceState(tx, workspace.id);
+      });
+    },
+    async setDocumentRequirement(ref, indicatorId, schoolUser, input, updatedByName) {
+      return editEvidence(getClient(), ref, indicatorId, schoolUser, async (tx, scope) => {
+        const where = { workspaceId_indicatorId: { workspaceId: scope.workspaceId, indicatorId } };
+        const current = await tx.indicatorDocumentRequirement.findUnique({ where });
+        assertRequirementCurrent(current, input.expectedUpdatedAt);
+        if (input.notApplicable && await tx.indicatorEvidence.count({ where: scope })) throw new DocumentError(409, "Este indicador ya tiene PDF. Elimínalos o desvincúlalos antes de marcar No aplica.");
+        const data = { notApplicable: input.notApplicable, reason: input.reason, updatedByName, updatedAt: nextRequirementTime(current) };
+        const row = await tx.indicatorDocumentRequirement.upsert({ where, update: data, create: { ...data, workspaceId: scope.workspaceId, indicatorId } });
+        return { changed: true, previous: serializeDocumentRequirement(current), documentRequirement: serializeDocumentRequirement(row) };
+      }, { allowNotApplicable: true });
+    },
+    async getEvidence(id) {
+      return getClient().indicatorEvidence.findFirst({ where: { id, deletedAt: null }, include: evidenceScope });
+    },
+    async findLegacyEvidence(legacyId, ref) {
+      const rows = await getClient().indicatorEvidence.findMany({
+        where: {
+          workspace: { schoolId: ref.schoolId, cycleId: ref.cycleId },
+          indicatorId: ref.indicatorId,
+          legacyStorageKey: { not: null },
+          deletedAt: null,
+        },
+        include: evidenceScope,
+      });
+      return rows.find((row) => getLegacyDocumentId(row.legacyStorageKey) === legacyId) ?? null;
+    },
+    async hasLegacyFileReference(legacyId, ref, excludeId) {
+      const rows = await getClient().indicatorEvidence.findMany({ where: {
+        id: { not: excludeId }, workspace: { schoolId: ref.schoolId, cycleId: ref.cycleId }, indicatorId: ref.indicatorId,
+        legacyStorageKey: { not: null }, OR: [{ deletedAt: null }, { restoreUntil: { gt: new Date() } }],
+      }, select: { legacyStorageKey: true } });
+      return rows.some((row) => getLegacyDocumentId(row.legacyStorageKey) === legacyId);
+    },
+    async saveEvidence(ref, indicatorId, schoolUser, { id, name, sizeBytes, uploadKey, replaceId, deletedByName }) {
+      return editEvidence(getClient(), ref, indicatorId, schoolUser, async (tx, scope) => {
+        if (uploadKey) {
+          const previous = await tx.indicatorEvidence.findFirst({ where: { workspaceId: scope.workspaceId, indicatorId, uploadKey } });
+          if (previous?.deletedAt) throw new DocumentError(409, "Ese archivo está en la papelera. Actualiza la lista o selecciona el PDF de nuevo.");
+          if (previous) return { document: serializeEvidence(previous) };
+        }
+
+        let removed = replaceId
+          ? await tx.indicatorEvidence.findFirst({ where: { ...scope, id: replaceId } })
+          : null;
+        if (replaceId && (!removed || removed.permanentDocumentId)) {
+          throw new DocumentError(409, "El PDF que quieres reemplazar ya no está disponible en este indicador.");
+        }
+
+        const row = await tx.indicatorEvidence.create({ data: { ...scope, id, name, sizeBytes, uploadKey } });
+        if (removed) removed = await tx.indicatorEvidence.update({ where: { id: removed.id }, data: trashFields(deletedByName) });
+        return { changed: true, document: serializeEvidence(row), removed };
+      });
+    },
+    async linkPermanentEvidence(ref, indicatorId, schoolUser, { id, documentId }) {
+      return editEvidence(getClient(), ref, indicatorId, schoolUser, async (tx, scope) => {
+        const where = { ...scope, permanentDocumentId: documentId };
+        const previous = await tx.indicatorEvidence.findFirst({ where });
+        if (previous) return { document: serializeEvidence(previous) };
+
+        const document = await tx.permanentDocument.findFirst({
+          where: { id: documentId, schoolId: ref.schoolId, successor: null, deletedAt: null },
+        });
+        if (!document) {
+          throw new DocumentError(404, "Ese documento permanente no está disponible para vincular. Actualiza la lista y selecciona una versión actual de este colegio.");
+        }
+        const row = await tx.indicatorEvidence.create({
+          data: { ...where, id, name: document.name, sizeBytes: document.sizeBytes },
+        });
+        return { changed: true, document: serializeEvidence(row) };
+      }, { permanentLibrary: true });
+    },
+    async removeEvidence(ref, indicatorId, schoolUser, id, deletedByName) {
+      return editEvidence(getClient(), ref, indicatorId, schoolUser, async (tx, scope) => {
+        let removed = await tx.indicatorEvidence.findFirst({ where: { ...scope, id } });
+        if (removed?.permanentDocumentId) await tx.indicatorEvidence.delete({ where: { id } });
+        else if (removed) removed = await tx.indicatorEvidence.update({ where: { id }, data: trashFields(deletedByName) });
+        return { changed: Boolean(removed), removed };
+      }, { removing: true });
+    },
+    async removeEvidenceBatch(ref, schoolUser, ids, deletedByName) {
+      return editWorkspaceEvidence(getClient(), ref, schoolUser, async (tx, workspaceId) => {
+        const removed = await tx.indicatorEvidence.findMany({ where: { workspaceId, deletedAt: null, id: { in: ids } } });
+        if (removed.length !== ids.length) {
+          throw new DocumentError(409, "La selección cambió o contiene documentos de otro ciclo o colegio. Actualiza la lista e inténtalo nuevamente.");
+        }
+        const fields = trashFields(deletedByName);
+        await tx.indicatorEvidence.deleteMany({ where: { workspaceId, permanentDocumentId: { not: null }, id: { in: ids } } });
+        await tx.indicatorEvidence.updateMany({ where: { workspaceId, permanentDocumentId: null, id: { in: ids } }, data: fields });
+        for (const row of removed) if (!row.permanentDocumentId) Object.assign(row, fields);
+        const indicatorIds = [...new Set(removed.map((row) => row.indicatorId))];
+        const rows = await tx.indicatorEvidence.findMany({ where: { workspaceId, deletedAt: null, indicatorId: { in: indicatorIds } }, orderBy: evidenceOrder });
+        const indicators = Object.fromEntries(indicatorIds.map((id) =>
+          [id, rows.filter((row) => row.indicatorId === id).map(serializeEvidence)]
+        ));
+        return { changed: true, removed, indicators };
+      });
+    },
+    async listPermanentDocuments(schoolId) {
+      const rows = await getClient().permanentDocument.findMany({
+        where: { schoolId, deletedAt: null },
+        include: permanentVersion,
+        orderBy: [{ uploadedAt: "desc" }, { id: "desc" }],
+      });
+      return rows.map(serializePermanentDocument);
+    },
+    async getPermanentDocument(id) {
+      return getClient().permanentDocument.findUnique({ where: { id } });
+    },
+    async hasPermanentEvidence(id) {
+      return (await getClient().indicatorEvidence.count({ where: { permanentDocumentId: id } })) > 0;
+    },
+    async previewPermanentDeletion(schoolId, ids) {
+      return getClient().$transaction((tx) => permanentDeletionPlan(tx, schoolId, ids), { isolationLevel: "RepeatableRead" });
+    },
+    async deletePermanentDocuments(schoolId, ids, token, deletedByName) {
+      return getClient().$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"fni-permanent:" + schoolId}, 0))`;
+        const uses = await tx.indicatorEvidence.findMany({ where: { permanentDocumentId: { in: ids }, workspace: { schoolId } }, select: { workspaceId: true, workspace: { select: { cycleId: true } } } });
+        for (const cycleId of [...new Set(uses.map((row) => row.workspace.cycleId))].sort()) {
+          await tx.$queryRaw`SELECT id FROM cycles WHERE id = ${cycleId} FOR SHARE`;
+        }
+        for (const workspaceId of [...new Set(uses.map((row) => row.workspaceId))].sort()) {
+          await tx.$queryRaw`SELECT id FROM fni_workspaces WHERE id = ${workspaceId} FOR UPDATE`;
+        }
+        await tx.$queryRaw`SELECT id FROM schools WHERE id = ${schoolId} FOR UPDATE`;
+        const plan = await permanentDeletionPlan(tx, schoolId, ids);
+        assertPermanentDeletionPlan(plan, token);
+        const removed = plan.documents.flatMap((item) => item.uses.filter((use) => !use.preserved));
+        await tx.indicatorEvidence.deleteMany({ where: { id: { in: removed.map((use) => use.evidenceId) } } });
+        await tx.permanentDocument.updateMany({ where: { schoolId, id: { in: ids } }, data: trashFields(deletedByName) });
+        for (const workspaceId of [...new Set(uses.filter((row) => removed.some((use) => use.cycleId === row.workspace.cycleId)).map((row) => row.workspaceId))]) {
+          await refreshWorkspaceState(tx, workspaceId);
+        }
+        return plan;
+      }, { timeout: 15_000 });
+    },
+    async getTrashDocument(id, kind) {
+      if (kind === "permanent") return getClient().permanentDocument.findUnique({ where: { id } });
+      const row = await getClient().indicatorEvidence.findUnique({ where: { id }, include: evidenceScope });
+      return row ? { ...row, ...row.workspace } : null;
+    },
+    async listDocumentTrash(schoolId, includePermanents, schoolUser) {
+      const where = { deletedAt: { not: null }, restoreUntil: { gt: new Date() } };
+      const [rows, documents] = await Promise.all([
+        getClient().indicatorEvidence.findMany({ where: { ...where, workspace: { schoolId } }, include: { indicator: true, workspace: { include: { cycle: true, documentRequirements: true } } } }),
+        includePermanents ? getClient().permanentDocument.findMany({ where: { ...where, schoolId }, include: permanentVersion }) : [],
+      ]);
+      const evidence = rows.map((row) => serializeTrashItem({ ...row, cycleId: row.workspace.cycleId }, "evidence", {
+        cycle: row.workspace.cycle, indicatorName: row.indicator.name, hasDocumentFields: row.indicator.hasDocumentFields,
+        submissionStatus: row.workspace.submissionStatus, schoolUser,
+        documentNotApplicable: row.workspace.documentRequirements.find((item) => item.indicatorId === row.indicatorId)?.notApplicable,
+      }));
+      return [...evidence, ...documents.map((row) => serializeTrashItem(row, "permanent", { isCurrent: !row.successor }))].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt) || a.id.localeCompare(b.id));
+    },
+    async restoreDocument(target, kind, schoolUser, deletedAt, checkFile) {
+      if (kind === "permanent") return getClient().$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"fni-permanent:" + target.schoolId}, 0))`;
+        await tx.$queryRaw`SELECT id FROM permanent_documents WHERE id = ${target.id} FOR UPDATE`;
+        const row = await tx.permanentDocument.findFirst({ where: { id: target.id, schoolId: target.schoolId } });
+        if (!row) throw new DocumentError(404, "Documento no encontrado.");
+        assertRestorable(row, deletedAt);
+        await checkFile(row);
+        await tx.permanentDocument.update({ where: { id: row.id }, data: clearedTrashFields });
+      });
+      return editEvidence(getClient(), { schoolId: target.schoolId, cycleId: target.cycleId }, target.indicatorId, schoolUser, async (tx, scope) => {
+        await tx.$queryRaw`SELECT id FROM indicator_evidence WHERE id = ${target.id} FOR UPDATE`;
+        const row = await tx.indicatorEvidence.findFirst({ where: { id: target.id, workspaceId: scope.workspaceId, indicatorId: target.indicatorId } });
+        if (!row) throw new DocumentError(404, "Documento no encontrado.");
+        assertRestorable(row, deletedAt);
+        await checkFile(row);
+        await tx.indicatorEvidence.update({ where: { id: row.id }, data: clearedTrashFields });
+        return { changed: true };
+      });
+    },
+    async purgeExpiredTrash(cleanup, now = new Date()) {
+      const expired = { deletedAt: { not: null }, restoreUntil: { lte: now } };
+      const [evidence, documents] = await Promise.all([
+        getClient().indicatorEvidence.findMany({ where: expired, include: evidenceScope, take: 50 }),
+        getClient().permanentDocument.findMany({ where: expired, take: 50 }),
+      ]);
+      const purged = [];
+      for (const [kind, rows] of [["evidence", evidence], ["permanent", documents]]) for (const candidate of rows) {
+        const result = await getClient().$transaction(async (tx) => {
+          if (kind === "permanent") {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"fni-permanent:" + candidate.schoolId}, 0))`;
+            await tx.$queryRaw`SELECT id FROM permanent_documents WHERE id = ${candidate.id} FOR UPDATE`;
+          } else await tx.$queryRaw`SELECT id FROM indicator_evidence WHERE id = ${candidate.id} FOR UPDATE`;
+          const model = kind === "permanent" ? tx.permanentDocument : tx.indicatorEvidence;
+          const row = await model.findFirst({ where: { ...expired, id: candidate.id } });
+          if (!row) return null;
+          const referenced = kind === "permanent" && await tx.indicatorEvidence.count({ where: { permanentDocumentId: row.id } }) > 0;
+          const scopedRow = kind === "permanent" ? row : { ...row, ...candidate.workspace };
+          await cleanup(scopedRow, kind, referenced);
+          await model.update({ where: { id: row.id }, data: { restoreUntil: null, deletedByName: null } });
+          return { id: row.id, kind, schoolId: scopedRow.schoolId };
+        });
+        if (result) purged.push(result);
+      }
+      return purged;
+    },
+    async savePermanentDocument({ id, schoolId, category, name, sizeBytes, uploadKey, supersedesId }) {
+      return getClient().$transaction(async (tx) => {
+        const [school] = await tx.$queryRaw`SELECT id FROM schools WHERE id = ${schoolId} FOR UPDATE`;
+        if (!school) throw new DocumentError(404, "No se encontró el colegio.");
+        if (uploadKey) {
+          const previous = await tx.permanentDocument.findFirst({
+            where: { schoolId, uploadKey },
+            include: permanentVersion,
+          });
+          if (previous?.deletedAt) throw new DocumentError(409, "Ese documento se eliminó. Selecciona el archivo de nuevo para volver a cargarlo.");
+          if (previous) return { document: serializePermanentDocument(previous) };
+        }
+
+        if (supersedesId) {
+          const previous = await tx.permanentDocument.findFirst({
+            where: { id: supersedesId, schoolId, category, successor: null, deletedAt: null },
+          });
+          if (!previous) throw new DocumentError(409, "La versión anterior ya no está vigente en esta categoría.");
+        }
+
+        const row = await tx.permanentDocument.create({
+          data: { id, schoolId, category, name, sizeBytes, uploadKey, supersedesId },
+        });
+        return { changed: true, document: serializePermanentDocument(row) };
       });
     },
     async saveReviews(ref, reviews) {
@@ -754,6 +1060,8 @@ export function createPrismaStorage() {
           where: { cycleId },
           include: {
             responses: true,
+            evidences: workspaceEvidence,
+            documentRequirements: true,
             reviews: {
               include: {
                 reviewedBy: {
@@ -819,6 +1127,8 @@ export function createPrismaStorage() {
               },
             },
             responses: true,
+            evidences: workspaceEvidence,
+            documentRequirements: true,
             reviews: {
               include: {
                 reviewedBy: {

@@ -26,6 +26,8 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/server ./server
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/src/shared/fni/schema ./src/shared/fni/schema
+COPY --from=build /app/src/shared/fni/profilePreviewPolicy.mjs ./src/shared/fni/profilePreviewPolicy.mjs
+COPY --from=build /app/src/shared/security/passwordPolicy.mjs ./src/shared/security/passwordPolicy.mjs
 COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=build /app/node_modules/@prisma/client ./node_modules/@prisma/client
 

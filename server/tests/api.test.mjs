@@ -5,6 +5,15 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { registerDocumentBatchCases } from "./document-batch-cases.mjs";
+import { registerPermanentDeletionCases } from "./permanent-deletion-cases.mjs";
+import { registerDocumentRecoveryCases } from "./document-recovery-cases.mjs";
+import { registerDocumentRequirementCases } from "./document-requirement-cases.mjs";
+import { registerPermanentLinkCases } from "./permanent-link-cases.mjs";
+import { registerDocumentCatalogCases } from "./document-catalog-cases.mjs";
+import { registerProfilePreviewCases } from "./profile-preview-cases.mjs";
+import { registerPasswordSecurityCases } from "./password-security-cases.mjs";
+import { registerDocumentAuditCases } from "./document-audit-cases.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.resolve(__dirname, "..", "..");
@@ -155,6 +164,17 @@ describe("API backend", { concurrency: 1 }, () => {
 
     assert.equal(response.status, 401);
     assert.match(await response.text(), /Sesion no valida o expirada/i);
+  });
+
+  test("las consultas y actividad concurrentes conservan una sesion JSON valida", async () => {
+    const session = await loginAs("pedro.letelier@beleneduca.cl");
+    await Promise.all(Array.from({ length: 8 }, async (_, worker) => {
+      for (let index = 0; index < 30; index++) {
+        const heartbeat = (index + worker) % 4 === 0;
+        const response = await session.request(heartbeat ? "/api/auth/heartbeat" : "/api/auth/me", { method: heartbeat ? "POST" : "GET" });
+        assert.equal(response.status, heartbeat ? 204 : 200, await response.text());
+      }
+    }));
   });
 
   test("HTML, API y errores incluyen protecciones de privacidad y contenido", async () => {
@@ -312,15 +332,23 @@ describe("API backend", { concurrency: 1 }, () => {
     assert.equal(workspace.submission.message, "Envio de prueba");
   });
 
-  test("documentos PDF se suben, descargan y eliminan", async () => {
+  test("documentos PDF se suben, descargan y eliminan individualmente", async () => {
     const school = await loginAs("ppontillo@beleneduca.cl");
+    const ref = "schoolId=sch_1&cycleId=2026";
+    const indicatorId = "infraestructura-001";
+    const submissionResponse = await school.request(`/api/fni/workspace/submission?${ref}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ submission: { status: "devuelto" } }),
+    });
+    assert.equal(submissionResponse.status, 204);
     const pdfBuffer = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\n%%EOF");
     const formData = new FormData();
 
     formData.set("file", new Blob([pdfBuffer], { type: "application/pdf" }), "evidencia-test.pdf");
 
     const uploadResponse = await school.request(
-      "/api/fni/documents/upload?schoolId=sch_1&cycleId=2026&indicatorId=ind_doc_test",
+      `/api/fni/documents/upload?${ref}&indicatorId=${indicatorId}`,
       {
         method: "POST",
         body: formData,
@@ -333,23 +361,41 @@ describe("API backend", { concurrency: 1 }, () => {
     assert.equal(uploadedFile.type, "application/pdf");
     assert.ok(uploadedFile.id);
     assert.ok(uploadedFile.downloadUrl);
+    formData.set("file", new Blob([pdfBuffer], { type: "application/pdf" }), "evidencia-adicional.pdf");
+    const secondResponse = await school.request(`/api/fni/documents/upload?${ref}&indicatorId=${indicatorId}`, {
+      method: "POST",
+      body: formData,
+    });
+    assert.equal(secondResponse.status, 200);
+    const second = await readJson(secondResponse);
 
     const workspaceAfterUploadResponse = await school.request(
       "/api/fni/workspace?schoolId=sch_1&cycleId=2026"
     );
     const workspaceAfterUpload = await readJson(workspaceAfterUploadResponse);
 
-    assert.equal(workspaceAfterUpload.responses.ind_doc_test.file.id, uploadedFile.id);
+    assert.deepEqual(workspaceAfterUpload.responses[indicatorId].files.map((file) => file.id), [uploadedFile.id, second.id]);
 
     const downloadResponse = await school.request(
       `/api/fni/documents/${encodeURIComponent(uploadedFile.id)}/download`
     );
     assert.equal(downloadResponse.status, 200);
     assert.equal(downloadResponse.headers.get("content-type"), "application/pdf");
+    assert.match(downloadResponse.headers.get("content-disposition"), /^inline;/);
     assert.equal(downloadResponse.headers.get("cache-control"), "no-store");
     assert.equal(downloadResponse.headers.get("x-frame-options"), "SAMEORIGIN");
     assert.equal(downloadResponse.headers.get("content-security-policy"), "frame-ancestors 'self'");
     assert.equal(Buffer.from(await downloadResponse.arrayBuffer()).compare(pdfBuffer), 0);
+
+    const attachmentResponse = await school.request(`${uploadedFile.downloadUrl}?download=true`);
+    assert.equal(attachmentResponse.status, 200);
+    assert.match(attachmentResponse.headers.get("content-disposition"), /^attachment;/);
+    assert.ok(attachmentResponse.headers.get("content-disposition").endsWith("filename*=UTF-8''evidencia-test.pdf"));
+    assert.equal(Buffer.from(await attachmentResponse.arrayBuffer()).compare(pdfBuffer), 0);
+    const unauthenticatedDownload = await fetch(`${baseUrl}${uploadedFile.downloadUrl}?download=true`);
+    assert.equal(unauthenticatedDownload.status, 401);
+    const otherSchool = await loginAs("kimberly.orellana@beleneduca.cl");
+    assert.equal((await otherSchool.request(`${uploadedFile.downloadUrl}?download=true`)).status, 403);
 
     const deleteResponse = await school.request(
       `/api/fni/documents/${encodeURIComponent(uploadedFile.id)}`,
@@ -364,12 +410,59 @@ describe("API backend", { concurrency: 1 }, () => {
     );
     const workspaceAfterDelete = await readJson(workspaceAfterDeleteResponse);
 
-    assert.equal(workspaceAfterDelete.responses.ind_doc_test.file, null);
+    assert.deepEqual(workspaceAfterDelete.responses[indicatorId].files.map((file) => file.id), [second.id]);
 
     const deletedDownloadResponse = await school.request(
       `/api/fni/documents/${encodeURIComponent(uploadedFile.id)}/download`
     );
     assert.equal(deletedDownloadResponse.status, 404);
+  });
+
+  test("descargar y desvincular un permanente conserva el archivo en la biblioteca", async () => {
+    const foundation = await loginAs("pedro.letelier@beleneduca.cl");
+    const school = await loginAs("ppontillo@beleneduca.cl");
+    const otherSchool = await loginAs("kimberly.orellana@beleneduca.cl");
+    const name = "Resolución oficial (versión 2).pdf";
+    const pdf = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF");
+    const form = new FormData();
+    form.set("file", new Blob([pdf], { type: "application/pdf" }), name);
+    form.set("category", "reconocimiento-oficial");
+    const uploaded = await foundation.request("/api/fni/permanent-documents?schoolId=sch_1", { method: "POST", body: form });
+    assert.equal(uploaded.status, 200);
+    const permanent = await readJson(uploaded);
+    assert.equal(permanent.name, name);
+
+    const preview = await school.request(permanent.downloadUrl);
+    assert.equal(preview.status, 200);
+    assert.match(preview.headers.get("content-disposition"), /^inline;/);
+    const attachment = await school.request(`${permanent.downloadUrl}?download=true`);
+    assert.equal(attachment.status, 200);
+    assert.match(attachment.headers.get("content-disposition"), /^attachment;/);
+    assert.equal(attachment.headers.get("content-disposition"), "attachment; filename=\"documento.pdf\"; filename*=UTF-8''Resoluci%C3%B3n%20oficial%20%28versi%C3%B3n%202%29.pdf");
+    assert.equal(Buffer.from(await attachment.arrayBuffer()).compare(pdf), 0);
+    assert.equal((await otherSchool.request(`${permanent.downloadUrl}?download=true`)).status, 403);
+    assert.equal((await fetch(`${baseUrl}${permanent.downloadUrl}?download=true`)).status, 401);
+
+    const linked = await school.request("/api/fni/documents/link-permanent?schoolId=sch_1&cycleId=2026&indicatorId=infraestructura-001", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId: permanent.id }),
+    });
+    assert.equal(linked.status, 200);
+    const evidence = (await readJson(linked)).files.find((file) => file.permanentDocumentId === permanent.id);
+    assert.ok(evidence);
+    assert.equal(evidence.source, "permanent");
+    const evidenceDownload = await school.request(`${evidence.downloadUrl}?download=true`);
+    assert.equal(evidenceDownload.status, 200);
+    assert.match(evidenceDownload.headers.get("content-disposition"), /^attachment;/);
+    assert.equal(Buffer.from(await evidenceDownload.arrayBuffer()).compare(pdf), 0);
+    const removed = await school.request(`/api/fni/documents/${encodeURIComponent(evidence.id)}?includeFiles=true`, { method: "DELETE" });
+    assert.equal(removed.status, 200);
+    assert.ok(!(await readJson(removed)).files.some((file) => file.id === evidence.id));
+    assert.equal((await school.request(evidence.downloadUrl)).status, 404);
+    const library = await readJson(await school.request("/api/fni/permanent-documents?schoolId=sch_1"));
+    assert.ok(library.some((file) => file.id === permanent.id));
+    const preserved = await school.request(`${permanent.downloadUrl}?download=true`);
+    assert.equal(preserved.status, 200);
+    assert.equal(Buffer.from(await preserved.arrayBuffer()).compare(pdf), 0);
   });
 
   test("rechaza archivos que no sean PDF en la subida de documentos", async () => {
@@ -531,6 +624,59 @@ describe("API backend", { concurrency: 1 }, () => {
     }
   });
 
+  test("administracion de plataforma protege perfiles y la actividad de otros administradores", async () => {
+    const platform = await loginAs("ebravo@outlook.cl");
+    const admin = await loginAs("pablo.munoz@beleneduca.cl");
+    const me = await readJson(await platform.request("/api/auth/me"));
+    assert.deepEqual(me.roles, ["PLATFORM_ADMIN"]);
+
+    const users = await readJson(await platform.request("/api/admin/users"));
+    const owner = users.find((user) => user.email === me.email);
+    const schoolUser = users.find((user) => user.roles.includes("COLEGIO"));
+    const adminUsers = await readJson(await admin.request("/api/admin/users"));
+    assert.ok(adminUsers.length > 0);
+    assert.ok(adminUsers.every((user) => user.roles.every((role) => role === "COLEGIO")));
+
+    const elevatedPayload = {
+      name: "Cuenta de prueba",
+      email: "privilegios@demo.cl",
+      roles: ["PLATFORM_ADMIN"],
+      schoolId: null,
+      status: "ACTIVE",
+      password: "PruebaSegura-123",
+    };
+    assert.equal((await admin.request("/api/admin/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(elevatedPayload),
+    })).status, 403);
+    assert.equal((await admin.request("/api/admin/users/" + owner.id, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...owner, roles: ["COLEGIO"], schoolId: schoolUser.schoolId }),
+    })).status, 403);
+    assert.equal((await admin.request("/api/admin/users/" + owner.id + "/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "ClaveNoAutorizada-123" }),
+    })).status, 403);
+
+    assert.equal((await admin.request("/api/management/cycles/2026/reopen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "Intento desde Admin" }),
+    })).status, 403);
+    assert.equal((await platform.request("/api/management/cycles/2026/reopen", {
+      method: "POST",
+    })).status, 400);
+
+    const events = await readJson(await admin.request("/api/admin/audit"));
+    assert.ok(events.every((event) =>
+      event.actorEmail === "pablo.munoz@beleneduca.cl" ||
+      !event.actorRoles.some((role) => role === "PLATFORM_ADMIN" || role === "ADMIN")
+    ));
+  });
+
   test("usuario autenticado puede cambiar su propia contrasena", async () => {
     const school = await loginAs("kimberly.orellana@beleneduca.cl");
     const changePasswordResponse = await school.request("/api/auth/change-password", {
@@ -540,7 +686,7 @@ describe("API backend", { concurrency: 1 }, () => {
       },
       body: JSON.stringify({
         currentPassword: "demo",
-        newPassword: "demo123",
+        newPassword: "El bosque tiene senderos propios 47",
       }),
     });
 
@@ -565,7 +711,7 @@ describe("API backend", { concurrency: 1 }, () => {
       },
       body: JSON.stringify({
         email: "kimberly.orellana@beleneduca.cl",
-        password: "demo123",
+        password: "El bosque tiene senderos propios 47",
       }),
     });
     assert.equal(newLoginResponse.status, 200);
@@ -787,6 +933,8 @@ describe("API backend", { concurrency: 1 }, () => {
     const admin = await loginAs("ebravo@outlook.cl");
     const reopenResponse = await admin.request("/api/management/cycles/2026/reopen", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "Corregir antecedentes del ciclo" }),
     });
     assert.equal(reopenResponse.status, 200);
 
@@ -867,4 +1015,13 @@ describe("API backend", { concurrency: 1 }, () => {
       )
     );
   });
+  registerDocumentBatchCases({ loginAs, readJson, getBaseUrl: () => baseUrl });
+  registerPermanentDeletionCases({ loginAs, readJson, getBaseUrl: () => baseUrl, getDataDir: () => testDataDir });
+  registerDocumentRecoveryCases({ loginAs, readJson, getBaseUrl: () => baseUrl, getDataDir: () => testDataDir, storageMode: "json" });
+  registerDocumentRequirementCases({ loginAs, readJson, getBaseUrl: () => baseUrl, getLogs: () => capturedLogs });
+  registerPermanentLinkCases({ loginAs, readJson, getBaseUrl: () => baseUrl, getDataDir: () => testDataDir });
+  registerDocumentCatalogCases({ loginAs, readJson, getBaseUrl: () => baseUrl });
+  registerProfilePreviewCases({ loginAs, readJson, getBaseUrl: () => baseUrl });
+  registerDocumentAuditCases({ loginAs, readJson, getBaseUrl: () => baseUrl, getDataDir: () => testDataDir, storageMode: "json", getLogs: () => capturedLogs });
+  registerPasswordSecurityCases({ loginAs, readJson, getBaseUrl: () => baseUrl, storageMode: "json" });
 });

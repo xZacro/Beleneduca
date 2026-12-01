@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import path from "node:path";
 
 import { recordAuditEvent } from "./fni-audit.mjs";
 import { DEMO_AUTH_USERS } from "./fni-demo-users.mjs";
 import { resolveApiDataDir } from "./fni-data-dir.mjs";
 import { hashPassword, verifyPassword } from "./fni-passwords.mjs";
+import { assertNewPassword } from "./fni-password-policy.mjs";
 
 // Proveedor de auth en JSON: sesiones y usuarios locales para desarrollo rapido.
 const dataDir = resolveApiDataDir();
@@ -135,12 +137,25 @@ async function getJsonUserByEmail(email) {
   return normalizeJsonUser(normalizedEmail, db.users[normalizedEmail]);
 }
 
+async function writeAuthDb(filePath, db) {
+  await mkdir(dataDir, { recursive: true });
+  // Las consultas concurrentes leen una version completa de cuentas y sesiones.
+  const pendingPath = filePath + ".tmp";
+  await writeFile(pendingPath, `${JSON.stringify(db, null, 2)}\n`, "utf8");
+  for (let attempt = 0; ; attempt += 1) {
+    try { await rename(pendingPath, filePath); break; }
+    catch (error) {
+      if (process.platform !== "win32" || !["EPERM", "EACCES", "EBUSY"].includes(error.code) || attempt >= 5) throw error;
+      await delay(10 * (attempt + 1));
+    }
+  }
+}
+
 function updateSessionsDb(mutator) {
   const nextWrite = sessionsWriteQueue.then(async () => {
     const db = await readSessionsDb();
     const result = await mutator(db);
-    await mkdir(dataDir, { recursive: true });
-    await writeFile(sessionsPath, `${JSON.stringify(db, null, 2)}\n`, "utf8");
+    await writeAuthDb(sessionsPath, db);
     return result;
   });
 
@@ -152,8 +167,7 @@ function updateUsersDb(mutator) {
   const nextWrite = usersWriteQueue.then(async () => {
     const db = await readUsersDb();
     const result = await mutator(db);
-    await mkdir(dataDir, { recursive: true });
-    await writeFile(usersPath, `${JSON.stringify(db, null, 2)}\n`, "utf8");
+    await writeAuthDb(usersPath, db);
     return result;
   });
 
@@ -305,16 +319,12 @@ export function createJsonAuthProvider() {
       }
     },
     async changePassword(sessionToken, currentPassword, newPassword) {
-      // El cambio de contrasena actualiza el usuario local y revoca sesiones viejas de forma logica.
+      // Mantener la sesion actual y cerrar las demas, igual que en Prisma.
       const normalizedCurrentPassword = String(currentPassword ?? "");
-      const normalizedNewPassword = String(newPassword ?? "");
+      const normalizedNewPassword = assertNewPassword(newPassword);
 
       if (!normalizedCurrentPassword.trim()) {
         throw new Error("La contrasena actual es obligatoria.");
-      }
-
-      if (normalizedNewPassword.trim().length < 4) {
-        throw new Error("La nueva contrasena debe tener al menos 4 caracteres.");
       }
 
       if (normalizedCurrentPassword === normalizedNewPassword) {
@@ -344,10 +354,20 @@ export function createJsonAuthProvider() {
           throw new Error("No pudimos validar la sesion actual.");
         }
 
+        if (!verifyPassword(normalizedCurrentPassword, current.password)) {
+          throw new Error("La contrasena actual no coincide.");
+        }
+
         db.users[email] = {
           ...current,
           password: hashPassword(normalizedNewPassword),
         };
+      });
+
+      await updateSessionsDb((db) => {
+        for (const [token, entry] of Object.entries(db.sessions)) {
+          if (token !== sessionToken && entry?.email === email) delete db.sessions[token];
+        }
       });
 
       await recordAuditEvent("CHANGE", toSafeUser(user), {

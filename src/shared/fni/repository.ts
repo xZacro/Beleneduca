@@ -76,7 +76,9 @@ export const apiFniRepository: FniWorkspaceRepositoryAsync = {
   },
   async saveResponses(ref, responses) {
     await apiPut<void>(`/fni/workspace/responses${workspaceQuery(ref)}`, {
-      responses,
+      responses: Object.fromEntries(Object.entries(responses).map(
+        ([id, { answers, documentRef, comments, updatedAt }]) => [id, { answers, documentRef, comments, updatedAt }]
+      )),
     });
   },
   async readReviews(ref) {

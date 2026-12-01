@@ -1,6 +1,8 @@
 const SESSION_COOKIE = "fni_session";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+import { isAdmin } from "./fni-roles.mjs";
+
 let providerPromise = null;
 
 // Selecciona el proveedor de auth segun el modo de persistencia activo.
@@ -77,7 +79,7 @@ export async function changePassword(sessionToken, currentPassword, newPassword)
 }
 
 export function isFoundationUser(user) {
-  return user.roles.includes("FUNDACION") || user.roles.includes("ADMIN");
+  return user.roles.includes("FUNDACION") || isAdmin(user);
 }
 
 export function canAccessSchool(user, schoolId) {

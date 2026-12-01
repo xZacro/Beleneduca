@@ -1,106 +1,81 @@
 import { useEffect, useState } from "react";
-import AreasTab from "../catalog/AreasTab";
-import IndicatorsTab from "../catalog/IndicatorsTab";
+import { useSearchParams } from "react-router-dom";
+import AreasTab from "./AreasTab";
+import IndicatorsTab from "./IndicatorsTab";
 import { apiGet, apiPost } from "../../../shared/api";
-import { getUser, hasRole } from "../../../shared/auth";
+import { getUser, isAdmin as hasAdminAccess } from "../../../shared/auth";
 import type { CatalogAreaDto, CatalogIndicatorDto, CatalogSeedResponse } from "../../../shared/fni/apiContracts";
+import MetricCard from "../../../shared/ui/MetricCard";
+import ConfirmActionDialog from "../../../shared/ui/ConfirmActionDialog";
 
-// Contenedor del catalogo FNI: alterna entre areas e indicadores y permite seed en admin.
 export default function CatalogPage() {
-  const [tab, setTab] = useState<"areas" | "indicators">("areas");
-  const [areasCount, setAreasCount] = useState(0);
-  const [indicatorsCount, setIndicatorsCount] = useState(0);
-  const user = getUser();
-  const isAdmin = hasRole(user, "ADMIN");
-  const isFoundation = hasRole(user, "FUNDACION");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("vista") === "indicadores" ? "indicators" : "areas";
+  const [counts, setCounts] = useState<{ areas: number; indicators: number } | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [seedError, setSeedError] = useState<string | null>(null);
+  const [confirmSeed, setConfirmSeed] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const isAdmin = hasAdminAccess(getUser());
 
   useEffect(() => {
-    apiGet<CatalogAreaDto[]>("/areas").then((rows) => setAreasCount(rows.length));
-    apiGet<CatalogIndicatorDto[]>("/indicators").then((rows) => setIndicatorsCount(rows.length));
-  }, []);
+    let cancelled = false;
+    async function loadCounts() {
+      setError(null);
+      try {
+        const [areas, indicators] = await Promise.all([apiGet<CatalogAreaDto[]>("/areas"), apiGet<CatalogIndicatorDto[]>("/indicators")]);
+        if (!cancelled) setCounts({ areas: areas.length, indicators: indicators.length });
+      } catch (loadError) {
+        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "No se pudo cargar el catálogo.");
+      }
+    }
+    void loadCounts();
+    return () => { cancelled = true; };
+  }, [refreshVersion]);
 
-  const onSeed = async () => {
-    // Seed solo para admin, porque reinicia el catalogo base del entorno local.
-    await apiPost<CatalogSeedResponse>("/catalog/seed");
-    window.location.reload();
+  const restoreCatalog = async () => {
+    setSeeding(true);
+    setSeedError(null);
+    try {
+      await apiPost<CatalogSeedResponse>("/catalog/seed");
+      setConfirmSeed(false);
+      setRefreshVersion(version => version + 1);
+    } catch (restoreError) {
+      setSeedError(restoreError instanceof Error ? restoreError.message : "No se pudo restablecer el catálogo.");
+    } finally {
+      setSeeding(false);
+    }
   };
-
-  const contextLabel = isAdmin ? "Administración" : isFoundation ? "Fundación" : "Catálogo";
-  const contextSubtitle = isAdmin
-    ? "Gestión del catálogo documental para administración."
-    : "Áreas e indicadores disponibles en el catálogo.";
 
   return (
     <div className="fni-page-shell">
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
-        <div>
-          <div className="fni-page-kicker">
-            Dashboard <span className="mx-2">/</span> {contextLabel} <span className="mx-2">/</span> Catálogo FNI
-          </div>
-          <h1 className="fni-page-title">Catálogo FNI</h1>
-          <p className="fni-page-subtitle">{contextSubtitle}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setTab("areas")}
-            className={tab === "areas" ? "fni-toolbar-button-primary" : "fni-toolbar-button"}
-          >
-            Áreas
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTab("indicators")}
-            className={tab === "indicators" ? "fni-toolbar-button-primary" : "fni-toolbar-button"}
-          >
-            Indicadores
-          </button>
-
-          {isAdmin && (
-            <button type="button" onClick={onSeed} className="fni-toolbar-button">
-              Recargar catálogo
-            </button>
-          )}
-        </div>
+      <div>
+        <div className="fni-page-kicker">FNI / Catálogo</div>
+        <h1 className="fni-page-title">Catálogo FNI</h1>
+        <p className="fni-page-subtitle">Consulta las áreas e indicadores que organizan la evaluación de los colegios.</p>
       </div>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 shadow-sm">
-          <div className="text-sm font-medium text-slate-600">Sección activa</div>
-          <div className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-            {tab === "areas" ? `${areasCount} áreas` : `${indicatorsCount} indicadores`}
-          </div>
-          <div className="mt-1 text-sm text-slate-600">
-            {tab === "areas"
-              ? "Registros disponibles en el catálogo."
-              : "Indicadores listos para revisión y seguimiento."}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-sm font-medium text-slate-600">Acceso actual</div>
-          <div className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{contextLabel}</div>
-          <div className="mt-1 text-sm text-slate-600">
-            {user?.email ? `Acceso activo: ${user.email}` : "Acceso activo en el catálogo."}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
-          <div className="text-sm font-medium text-slate-600">Estado del catálogo</div>
-          <div className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Listo</div>
-          <div className="mt-1 text-sm text-slate-600">
-            {isAdmin
-              ? "Administración puede recargar el catálogo cuando necesite restablecer la información."
-              : "Datos listos para consulta."}
-          </div>
-        </div>
+      {error && <div role="alert" className="fni-data-panel text-sm text-rose-800">{error} <button type="button" className="fni-toolbar-button ml-2" onClick={() => setRefreshVersion(version => version + 1)}>Reintentar</button></div>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <MetricCard title="Áreas" value={counts?.areas ?? "—"} subtitle="Áreas del catálogo" tone="blue" />
+        <MetricCard title="Indicadores" value={counts?.indicators ?? "—"} subtitle="Indicadores del catálogo" tone="green" />
       </div>
-
-      <div className="fni-data-panel">
-        {tab === "areas" ? <AreasTab /> : <IndicatorsTab />}
-      </div>
+      <section className="fni-data-panel" aria-label="Contenido del catálogo">
+        <div role="group" aria-label="Secciones del catálogo" className="mb-5 flex flex-wrap gap-2">
+          {([['areas', 'Áreas'], ['indicators', 'Indicadores']] as const).map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={tab === key} className={tab === key ? "fni-toolbar-button-primary" : "fni-toolbar-button"}
+              onClick={() => { const next = new URLSearchParams(params); next.set("vista", key === "indicators" ? "indicadores" : "areas"); setParams(next); }}>{label}</button>
+          ))}
+        </div>
+        {tab === "areas" ? <AreasTab key={`areas-${refreshVersion}`} /> : <IndicatorsTab key={`indicators-${refreshVersion}`} />}
+      </section>
+      {isAdmin && <details className="fni-data-panel">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-700">Administración del catálogo</summary>
+        <p className="mt-3 text-sm leading-6 text-slate-600">Restablecer el catálogo vuelve a cargar la configuración base. Revisa los cambios existentes antes de usar esta opción.</p>
+        <button type="button" className="fni-toolbar-button mt-4" onClick={() => { setSeedError(null); setConfirmSeed(true); }}>Restablecer catálogo base</button>
+      </details>}
+      {confirmSeed && <ConfirmActionDialog title="¿Restablecer el catálogo base?" description="Se volverán a cargar las áreas, indicadores y datos base de la plataforma. Esta operación puede restablecer cambios del catálogo y crear los formularios base que falten."
+        confirmLabel="Restablecer catálogo" busy={seeding} error={seedError} onCancel={() => setConfirmSeed(false)} onConfirm={() => void restoreCatalog()} />}
     </div>
   );
 }

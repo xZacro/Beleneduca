@@ -15,25 +15,24 @@ import {
   pruneHiddenAnswers,
   statusFromPct,
 } from "../../shared/fni/logic";
-import {
-  deleteIndicatorDocument,
-  getUploadedPdfHref,
-  uploadIndicatorDocument,
-} from "../../shared/fni/documentClient";
-import { getIndicatorDocumentStem } from "../../shared/fni/documentNaming";
+import IndicatorEvidence from "../../shared/fni/IndicatorEvidence";
+import AreaIcon from "../../shared/fni/AreaIcon";
 import {
   defaultIndicatorResponse,
   defaultSubmissionRecord,
+  getIndicatorFiles,
   type IndicatorReview,
   type IndicatorResponse,
   type ReviewMap,
   type SchoolCycleRef,
   type SubmissionRecord,
   type SubmissionStatus,
+  type UploadedPdf,
 } from "../../shared/fni/types";
 import { useFniWorkspace } from "../../shared/fni/useFniWorkspace";
+import { getDocumentRequirement, type DocumentRequirement } from "../../shared/fni/types";
 import { useCycleOptions } from "../../shared/useCycleOptions";
-import { resolveSchoolDirectoryEntry, useSchoolDirectory, useSchoolDisplayName } from "../../shared/useSchoolDirectory";
+import { useSchoolDisplayName } from "../../shared/useSchoolDirectory";
 
 // Vista principal del colegio: edicion de respuestas, evidencia PDF y estado de envio.
 function formatDate(value: string | null) {
@@ -83,10 +82,12 @@ function Badge({
 }
 
 function YesNoControl({
+  label,
   value,
   disabled,
   onChange,
 }: {
+  label: string;
   value?: YesNoNA;
   disabled?: boolean;
   onChange: (value: YesNoNA | undefined) => void;
@@ -94,13 +95,13 @@ function YesNoControl({
   const options: YesNoNA[] = ["SI", "NO", "NA"];
 
   const activeTone = (option: YesNoNA) => {
-    if (option === "SI") return "border-emerald-600 bg-emerald-600 text-white";
-    if (option === "NO") return "border-rose-600 bg-rose-600 text-white";
-    return "border-amber-500 bg-amber-500 text-white";
+    if (option === "SI") return "border-emerald-700 bg-emerald-700 text-white";
+    if (option === "NO") return "border-rose-700 bg-rose-700 text-white";
+    return "border-amber-700 bg-amber-700 text-white";
   };
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((option) => {
         const active = value === option;
 
@@ -108,15 +109,16 @@ function YesNoControl({
           <button
             key={option}
             type="button"
+            aria-pressed={active}
             disabled={disabled}
             onClick={() => onChange(active ? undefined : option)}
-            className={`rounded-lg border px-4 py-2 text-sm transition ${
+            className={`min-h-11 rounded-lg border px-4 py-2 text-sm transition ${
               active
                 ? activeTone(option)
                 : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             } ${disabled ? "cursor-not-allowed opacity-60" : ""} focus:outline-none focus:ring-2 focus:ring-slate-200`}
           >
-            {option === "SI" ? "Sí" : option}
+            {option === "SI" ? "Sí" : option === "NO" ? "No" : "No aplica"}
           </button>
         );
       })}
@@ -125,12 +127,14 @@ function YesNoControl({
 }
 
 function NumberControl({
+  label,
   value,
   min,
   max,
   disabled,
   onChange,
 }: {
+  label: string;
   value?: number;
   min?: number;
   max?: number;
@@ -139,6 +143,7 @@ function NumberControl({
 }) {
   return (
     <input
+      aria-label={label}
       type="number"
       min={min}
       max={max}
@@ -163,7 +168,7 @@ function ReviewFeedback({ review }: { review?: IndicatorReview }) {
 
   return (
     <div className={`rounded-xl border p-3 ${reviewTone(review.status)}`}>
-      <div className="text-xs font-semibold uppercase tracking-wide">Feedback Fundación / Admin</div>
+      <div className="text-xs font-semibold uppercase tracking-wide">Revisión de Fundación / Administración</div>
       <div className="mt-2 text-sm">
         Estado: <b>{review.status}</b>
       </div>
@@ -184,7 +189,8 @@ function IndicatorCard({
   disabled,
   highlighted,
   schoolRef,
-  schoolCode,
+  onEvidenceChange,
+  onRequirementChange,
   onUpdate,
 }: {
   indicator: IndicatorSchema;
@@ -193,7 +199,8 @@ function IndicatorCard({
   disabled: boolean;
   highlighted: boolean;
   schoolRef: SchoolCycleRef;
-  schoolCode: string;
+  onEvidenceChange: (files: UploadedPdf[]) => void;
+  onRequirementChange: (value: DocumentRequirement) => void;
   onUpdate: (next: IndicatorResponse) => void;
 }) {
   const pct = calcIndicatorPct(indicator, response);
@@ -201,7 +208,6 @@ function IndicatorCard({
   const visibleQuestions = indicator.questions.filter((question) =>
     isQuestionVisible(question, response.answers)
   );
-  const fileHref = getUploadedPdfHref(response.file);
 
   const updateAnswers = (key: string, value: YesNoNA | number | undefined) => {
     // Limpiamos respuestas ocultas para evitar que queden valores viejos en preguntas dependientes.
@@ -251,12 +257,13 @@ function IndicatorCard({
 
       <div className="mt-5 space-y-4">
         {visibleQuestions.map((question) => (
-          <div key={question.key}>
-            <label className="block text-sm font-medium text-slate-700">{question.label}</label>
+          <fieldset key={question.key} className="min-w-0">
+            <legend className="block text-sm font-medium text-slate-700">{question.label}</legend>
 
             {question.kind === "yesno" ? (
               <div className="mt-2">
                 <YesNoControl
+                  label={question.label}
                   value={
                     typeof response.answers[question.key] === "number"
                       ? undefined
@@ -268,6 +275,7 @@ function IndicatorCard({
               </div>
             ) : (
               <NumberControl
+                label={question.label}
                 value={
                   typeof response.answers[question.key] === "number"
                     ? (response.answers[question.key] as number)
@@ -279,17 +287,17 @@ function IndicatorCard({
                 onChange={(value) => updateAnswers(question.key, value)}
               />
             )}
-          </div>
+          </fieldset>
         ))}
 
         {indicator.hasDocumentFields && (
           <>
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
               <div className="lg:col-span-5">
-                <label className="block text-xs font-medium text-slate-600">
+                <label htmlFor={`evaluationpage-${indicator.id}-field-1`} className="block text-sm font-medium text-slate-600">
                   Documento (referencia)
                 </label>
-                <input
+                <input id={`evaluationpage-${indicator.id}-field-1`}
                   disabled={disabled}
                   value={response.documentRef}
                   onChange={(event) =>
@@ -307,8 +315,8 @@ function IndicatorCard({
               </div>
 
               <div className="lg:col-span-7">
-                <label className="block text-xs font-medium text-slate-600">Comentarios</label>
-                <input
+                <label htmlFor={`evaluationpage-${indicator.id}-field-2`} className="block text-sm font-medium text-slate-600">Comentarios</label>
+                <input id={`evaluationpage-${indicator.id}-field-2`}
                   disabled={disabled}
                   value={response.comments}
                   onChange={(event) =>
@@ -326,112 +334,16 @@ function IndicatorCard({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-              <div className="lg:col-span-7">
-                <label className="block text-xs font-medium text-slate-600">Adjuntar PDF</label>
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  disabled={disabled}
-                  className={`mt-1 block w-full text-sm ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
-                  onChange={async (event) => {
-                    const file = event.target.files?.[0];
-                    if (!file) return;
-
-                    if (file.type !== "application/pdf") {
-                      window.alert("Solo se permiten archivos PDF.");
-                      event.currentTarget.value = "";
-                      return;
-                    }
-
-                    try {
-                      const uploadMoment = new Date();
-                      const uploadedFile = await uploadIndicatorDocument(
-                        schoolRef,
-                        indicator.id,
-                        file,
-                        response.file,
-                        {
-                          indicatorName: getIndicatorDocumentStem(indicator.id, indicator.name),
-                          schoolCode,
-                          uploadedAt: uploadMoment,
-                        }
-                      );
-                      onUpdate({
-                        ...response,
-                        file: uploadedFile,
-                        updatedAt: uploadMoment.toISOString(),
-                      });
-                    } catch (error) {
-                      const message =
-                        error instanceof Error ? error.message : "No se pudo cargar el archivo.";
-                      window.alert(message);
-                    } finally {
-                      event.currentTarget.value = "";
-                    }
-                  }}
-                />
-                <p className="mt-1 text-xs text-slate-500">
-                  El archivo adjunto queda disponible para revisión y descarga desde el historial de evidencias.
-                </p>
-              </div>
-
-              <div className="lg:col-span-5">
-                <label className="block text-xs font-medium text-slate-600">Archivo cargado</label>
-                <div className="mt-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-                  {response.file ? (
-                    <div className="space-y-2">
-                      <div className="font-medium break-words">{response.file.name}</div>
-                      <div className="text-xs text-slate-500">
-                        {(response.file.size / 1024).toFixed(1)} KB / {formatDate(response.file.uploadedAt)}
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {fileHref && (
-                          <a
-                            href={fileHref}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
-                          >
-                            Ver PDF
-                          </a>
-                        )}
-
-                        {!disabled && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                if (response.file?.id) {
-                                  await deleteIndicatorDocument(response.file.id);
-                                }
-
-                                onUpdate({
-                                  ...response,
-                                  file: null,
-                                  updatedAt: new Date().toISOString(),
-                                });
-                              } catch (error) {
-                                const message =
-                                  error instanceof Error
-                                    ? error.message
-                                    : "No se pudo eliminar el archivo.";
-                                window.alert(message);
-                              }
-                            }}
-                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 hover:bg-rose-100"
-                          >
-                            Quitar archivo
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-slate-500">Sin PDF adjunto.</div>
-                  )}
-                </div>
-              </div>
-            </div>
+            <IndicatorEvidence
+              refContext={schoolRef}
+              indicatorId={indicator.id}
+              indicatorLabel={indicator.name}
+              files={getIndicatorFiles(response)}
+              canEdit={!disabled}
+              onChange={onEvidenceChange}
+              documentRequirement={getDocumentRequirement(response)}
+              onRequirementChange={onRequirementChange}
+            />
           </>
         )}
 
@@ -464,21 +376,11 @@ function EvaluationWorkspace({
   setSearchParams,
 }: EvaluationWorkspaceProps) {
   const { schoolLabel } = useSchoolDisplayName(schoolId);
-  const { schools } = useSchoolDirectory();
   const { cycles, loading: cyclesLoading } = useCycleOptions(cycleId);
-  const { workspace, loading, error, setResponses, setSubmission } = useFniWorkspace({
+  const { workspace, loading, error, setResponses, setEvidence, setDocumentRequirement, setSubmission } = useFniWorkspace({
     schoolId,
     cycleId,
   });
-  const schoolCode = useMemo(() => {
-    const schoolEntry = resolveSchoolDirectoryEntry(schoolId, schools);
-    if (schoolEntry?.code) {
-      return schoolEntry.code;
-    }
-
-    const displayPrefix = schoolLabel.includes(" - ") ? schoolLabel.split(" - ")[0]?.trim() : "";
-    return displayPrefix || schoolId;
-  }, [schoolId, schoolLabel, schools]);
   const responses = useMemo<Record<string, IndicatorResponse>>(
     () => workspace?.responses ?? {},
     [workspace]
@@ -533,7 +435,7 @@ function EvaluationWorkspace({
     () => cycles.find((cycle) => cycle.id === cycleId) ?? null,
     [cycleId, cycles]
   );
-  const cycleLocked = selectedCycle?.isClosed ?? false;
+  const cycleLocked = Boolean(selectedCycle?.isClosed || selectedCycle?.status === "ARCHIVED");
   const canEdit = !cycleLocked && (submission.status === "borrador" || submission.status === "devuelto");
 
   const visibleIndicators = useMemo(() => {
@@ -564,7 +466,7 @@ function EvaluationWorkspace({
     for (const indicator of indicators) {
       const response = responses[indicator.id] ?? defaultIndicatorResponse();
       const status = statusFromPct(calcIndicatorPct(indicator, response));
-      if (response.file) conPdf++;
+      if (getIndicatorFiles(response).length) conPdf++;
 
       if (status === "completo") completos++;
       else if (status === "incompleto") incompletos++;
@@ -587,7 +489,7 @@ function EvaluationWorkspace({
     for (const indicator of allIndicators) {
       const response = responses[indicator.id] ?? defaultIndicatorResponse();
       const status = statusFromPct(calcIndicatorPct(indicator, response));
-      if (response.file) conPdf++;
+      if (getIndicatorFiles(response).length) conPdf++;
 
       if (status === "completo") completos++;
       else if (status === "incompleto") incompletos++;
@@ -664,7 +566,7 @@ function EvaluationWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <select aria-label="Ciclo"
             value={cycleId}
             onChange={(event) => setCycle(event.target.value)}
             disabled={cyclesLoading}
@@ -693,7 +595,7 @@ function EvaluationWorkspace({
               onClick={onEnableEditFromFeedback}
               className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 hover:bg-amber-100"
             >
-              Editar por feedback
+              Editar observaciones
             </button>
           ) : null}
 
@@ -733,7 +635,7 @@ function EvaluationWorkspace({
       )}
 
       {error && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
           {error}
         </div>
       )}
@@ -763,9 +665,11 @@ function EvaluationWorkspace({
                   key={area.id}
                   type="button"
                   onClick={() => setArea(area.id)}
-                  className={`fni-menu-item ${activeAreaId === area.id ? "fni-menu-item-active" : ""}`}
+                  aria-pressed={activeAreaId === area.id}
+                  className={`fni-menu-item flex min-h-11 items-center gap-2.5 ${activeAreaId === area.id ? "fni-menu-item-active" : ""}`}
                 >
-                  {area.name}
+                  <AreaIcon areaId={area.id} />
+                  <span className="min-w-0">{area.name}</span>
                 </button>
               ))}
             </div>
@@ -818,13 +722,16 @@ function EvaluationWorkspace({
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
-                <div className="text-lg font-semibold text-slate-900">{activeArea?.name ?? "Área"}</div>
+                <h2 className="flex items-center gap-2.5 text-lg font-semibold text-slate-900">
+                  <AreaIcon areaId={activeArea?.id} className="h-5 w-5" />
+                  <span>{activeArea?.name ?? "Área"}</span>
+                </h2>
                 <p className="mt-1 text-sm text-slate-600">
                   Completa cada indicador, adjunta PDF cuando corresponda y agrega contexto útil.
                 </p>
               </div>
 
-              <input
+              <input aria-label="Buscar indicador"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Buscar indicador..."
@@ -847,7 +754,8 @@ function EvaluationWorkspace({
                 disabled={!canEdit}
                 highlighted={indicator.id === highlightedIndicatorId}
                 schoolRef={{ schoolId, cycleId }}
-                schoolCode={schoolCode}
+                onEvidenceChange={(files) => setEvidence(indicator.id, files)}
+                onRequirementChange={(value) => setDocumentRequirement(indicator.id, value)}
                 onUpdate={(next) => onUpdateIndicator(indicator.id, next)}
               />
             ))

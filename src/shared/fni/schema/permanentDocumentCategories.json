@@ -1,0 +1,15 @@
+[
+  { "id": "reconocimiento-oficial", "group": "Resoluciones", "name": "REX de Reconocimiento Oficial y modificatorias", "indicatorId": "infraestructura-001" },
+  { "id": "capacidad-autorizada", "group": "Resoluciones", "name": "Resolución de capacidad autorizada", "indicatorId": "formaci-n-y-convivencia-010" },
+  { "id": "jornada-escolar-completa", "group": "Resoluciones", "name": "Resolución de Jornada Escolar Completa (JEC)", "indicatorId": "temas-acad-micos-002" },
+  { "id": "especialidades-tecnico-profesionales", "group": "Resoluciones", "name": "Resolución de especialidades Técnico Profesionales", "indicatorId": "temas-acad-micos-020" },
+  { "id": "planes-y-programas-propios", "group": "Resoluciones", "name": "Resolución de planes y programas propios" },
+  { "id": "permiso-de-edificacion", "group": "Infraestructura e inmueble", "name": "Permiso de edificación" },
+  { "id": "recepcion-final", "group": "Infraestructura e inmueble", "name": "Recepción final de obras y ampliaciones", "indicatorId": "infraestructura-002" },
+  { "id": "dominio-arriendo-comodato", "group": "Infraestructura e inmueble", "name": "Dominio vigente, arriendo o comodato", "indicatorId": "infraestructura-005" },
+  { "id": "constitucion-sostenedor", "group": "Sostenedor", "name": "Escritura de constitución del sostenedor" },
+  { "id": "vigencia-sostenedor", "group": "Sostenedor", "name": "Certificado de vigencia del sostenedor" },
+  { "id": "convenio-sep", "group": "Convenios", "name": "Convenio SEP" },
+  { "id": "convenio-pie", "group": "Convenios", "name": "Convenio PIE" },
+  { "id": "adscripcion-gratuidad", "group": "Convenios", "name": "Convenio de adscripción a la gratuidad" }
+]

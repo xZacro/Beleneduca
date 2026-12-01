@@ -1,0 +1,275 @@
+{
+  "id": "UX-SEGURIDAD-20261123",
+  "date": "2026-11-23",
+  "environment": "Local: datos ficticios de demostración; sin despliegue en Hostinger",
+  "buildIndexSha256": "5329b70f67dcb64cce3c575da192d3d312bd856d9cdf56636e37a38b159f9555",
+  "sourceSha256": {
+    "src/pages/account/Security.tsx": "8cc8e436d7b1403bcaa8ecfc28140c8d77fc627822e4384f5cc8c8c87a32223c",
+    "src/pages/admin/Users.tsx": "ce7300ba3635412fb1f75ec54c957d7c754f1c0fcfde59b17867354c7916babe",
+    "src/shared/security/PasswordField.tsx": "e125407723de41ef9d2095fb4a7df608ed2301feb6da7229481a605a01febab1",
+    "src/shared/security/PrivacyGuidance.tsx": "c5497791c2fa3e9e938294999a8460490550544111e52236143a055bb4fc4122",
+    "src/shared/security/passwordPolicy.mjs": "19b8704d3caca168caf0b10b7dbb665dd3dce664f4d5fd1abdad572a50ae1de1",
+    "src/shared/leaveProfilePreview.ts": "32fa7194db55f679b7584644e74d62ce48a1fcdcac99ed9508830889a5cde91f",
+    "server/fni-password-policy.mjs": "8f1456f3e0814353160cf760f3207c9aff424823bbf82a1fc3210cedc4eba18b",
+    "server/fni-auth-json.mjs": "120720cd995a1100412b2b6ab3e18eb1e0e619f286da4e004beb2304d9170e0b",
+    "server/fni-auth-prisma.mjs": "138aa047ac337853676399b8397c05ddb40898d6c12214c1efefb6f5381226c7",
+    "server/fni-management-prisma.mjs": "8a3fc6f487ee246e7b83d459696d4bea39791075fbb1a6e16beebf469e072cb7",
+    "server/api-server.mjs": "f4fae66d367581db22759758bf95e157968d9e294ddec5ed12bb5a1c61b1dfab"
+  },
+  "automated": {
+    "lint": "passed",
+    "build": "passed",
+    "jsonAndUnit": {
+      "tests": 71,
+      "passed": 71,
+      "failed": 0
+    },
+    "prisma": {
+      "tests": 55,
+      "passed": 55,
+      "failed": 0,
+      "temporaryDatabaseStopped": true
+    },
+    "total": 126
+  },
+  "browser": {
+    "method": "Inspección de interfaz mediante navegador y mediciones seleccionadas de DOM; no equivale a pruebas con participantes ni a auditoría completa de accesibilidad.",
+    "observations": [
+      {
+        "case": "Plataforma: privacidad",
+        "contactPending": true,
+        "dataForms": 0,
+        "duplicateIds": [],
+        "overflow": false,
+        "route": "/account/security?seccion=privacidad",
+        "width": 1280
+      },
+      {
+        "case": "Plataforma: acceso propio tras regresar",
+        "fieldsEnabled": true,
+        "overflow": false,
+        "ownProfile": true,
+        "preview": false,
+        "route": "/account/security",
+        "schoolVisible": false,
+        "width": 1280
+      },
+      {
+        "case": "Fundación: cuenta propia",
+        "disabledSubmit": false,
+        "expectedSchool": false,
+        "fieldsEnabled": true,
+        "overflow": false,
+        "profileMatches": true,
+        "route": "/account/security",
+        "schoolVisible": false,
+        "width": 1280
+      },
+      {
+        "case": "Fundación: privacidad propia",
+        "inputs": 0,
+        "overflow": false,
+        "pendingContact": true,
+        "route": "/account/security?seccion=privacidad",
+        "width": 1280
+      },
+      {
+        "case": "Administrador: cuenta propia",
+        "disabledSubmit": false,
+        "expectedSchool": false,
+        "fieldsEnabled": true,
+        "overflow": false,
+        "profileMatches": true,
+        "route": "/account/security",
+        "schoolVisible": false,
+        "width": 1280
+      },
+      {
+        "case": "Administrador: privacidad propia",
+        "inputs": 0,
+        "overflow": false,
+        "pendingContact": true,
+        "route": "/account/security?seccion=privacidad",
+        "width": 1280
+      },
+      {
+        "case": "Colegio: cuenta propia",
+        "disabledSubmit": false,
+        "expectedSchool": true,
+        "fieldsEnabled": true,
+        "overflow": false,
+        "profileMatches": true,
+        "route": "/account/security",
+        "schoolVisible": true,
+        "width": 1280
+      },
+      {
+        "case": "Colegio: privacidad propia",
+        "inputs": 0,
+        "overflow": false,
+        "pendingContact": true,
+        "route": "/account/security?seccion=privacidad",
+        "width": 1280
+      },
+      {
+        "buttonHeights": [
+          44,
+          44,
+          44,
+          44
+        ],
+        "case": "Colegio: acceso móvil 320",
+        "fieldWidths": [
+          137,
+          137,
+          137
+        ],
+        "missingLabels": 0,
+        "overflow": false,
+        "route": "/account/security",
+        "width": 320
+      },
+      {
+        "case": "Colegio: privacidad móvil 320",
+        "contactPending": true,
+        "inputs": 0,
+        "overflow": false,
+        "route": "/account/security?seccion=privacidad",
+        "width": 320
+      },
+      {
+        "allDisabled": true,
+        "case": "Vista FUNDACION: comprobación final",
+        "fieldCount": 3,
+        "overflow": false,
+        "realAccountProfile": true,
+        "route": "/account/security",
+        "saveDisabled": true,
+        "viewedProfilePresent": true,
+        "width": 1280
+      },
+      {
+        "allDisabled": true,
+        "case": "Vista ADMIN: comprobación final",
+        "fieldCount": 3,
+        "overflow": false,
+        "realAccountProfile": true,
+        "route": "/account/security",
+        "saveDisabled": true,
+        "viewedProfilePresent": true,
+        "width": 1280
+      },
+      {
+        "allDisabled": true,
+        "case": "Vista COLEGIO: comprobación final",
+        "fieldCount": 3,
+        "overflow": false,
+        "realAccountProfile": true,
+        "route": "/account/security",
+        "saveDisabled": true,
+        "viewedProfilePresent": true,
+        "width": 1280
+      },
+      {
+        "case": "Administración: alta de cuenta",
+        "fieldEmpty": true,
+        "fieldType": "password",
+        "policyHint": true
+      },
+      {
+        "case": "Administración: restablecimiento de clave",
+        "fieldEmpty": true,
+        "fieldType": "password",
+        "policyHint": true
+      },
+      {
+        "case": "Plataforma: acceso escritorio 1280x900",
+        "duplicateIds": [],
+        "fields": 3,
+        "height": 900,
+        "missingLabels": 0,
+        "overflow": false,
+        "route": "/account/security",
+        "saveEnabled": true,
+        "width": 1280
+      },
+      {
+        "allDisabled": true,
+        "buttonCount": 5,
+        "case": "Vista Colegio: acceso móvil 320",
+        "overflow": false,
+        "returnButtonVisible": true,
+        "route": "/account/security",
+        "width": 320
+      },
+      {
+        "allPasswordFieldsEmpty": true,
+        "case": "Estado final: cuenta de Plataforma restaurada",
+        "dialogCount": 0,
+        "height": 720,
+        "overflow": false,
+        "ownerProfile": true,
+        "previewPresent": false,
+        "route": "/account/security",
+        "saveEnabled": true,
+        "width": 1280
+      }
+    ],
+    "discardedProbes": [
+      {
+        "case": "Vista de Fundación: acceso",
+        "disabledFields": true,
+        "overflow": false,
+        "realAccountProfile": false,
+        "returnToOwnSecurity": true,
+        "route": "/account/security",
+        "saveDisabled": true,
+        "width": 1280,
+        "reason": "Selector preliminar main aside devolvía el menú lateral. No es un hallazgo del producto. Se repitió con el panel identificado por aria-labelledby=security-account-title."
+      },
+      {
+        "case": "Vista de ADMIN: acceso",
+        "disabledFields": true,
+        "overflow": false,
+        "realAccountProfile": false,
+        "route": "/account/security",
+        "saveDisabled": true,
+        "width": 1280,
+        "reason": "Selector preliminar main aside devolvía el menú lateral. No es un hallazgo del producto. Se repitió con el panel identificado por aria-labelledby=security-account-title."
+      },
+      {
+        "case": "Vista de COLEGIO: acceso",
+        "disabledFields": true,
+        "overflow": false,
+        "realAccountProfile": false,
+        "route": "/account/security",
+        "saveDisabled": true,
+        "width": 1280,
+        "reason": "Selector preliminar main aside devolvía el menú lateral. No es un hallazgo del producto. Se repitió con el panel identificado por aria-labelledby=security-account-title."
+      }
+    ],
+    "interactionNotes": [
+      "Los localizadores del selector de perfiles se acotaron al diálogo: la página de Plataforma también tiene un selector en segundo plano. No es un id duplicado ni un fallo del producto.",
+      "Se probó validación vacía, foco y mostrar/ocultar con campos vacíos. Se usaron claves existentes de demostración solo para ingresar; no se introdujeron claves nuevas ni se cambiaron credenciales mediante el navegador.",
+      "Las comprobaciones de cambios y cierre de sesiones se ejecutaron con bases temporales aisladas.",
+      "La redacción final sobre copias sin datos innecesarios se comprobó de nuevo después de compilar. El último ajuste del servidor valida tipos de solicitudes y se verificó en ambas suites; no cambia la interfaz."
+    ],
+    "screenshots": [
+      "fni-seguridad-privacidad-acceso.jpg",
+      "fni-seguridad-privacidad-datos.jpg"
+    ],
+    "temporaryViewportOverrideReset": true
+  },
+  "institutional": {
+    "privacyContact": "Pendiente de definición, confirmado por el usuario el 23-11-2026",
+    "notice": "Borrador interno; pendiente de validación institucional",
+    "requestChannelEnabled": false
+  },
+  "pending": [
+    "Validación de tareas con personas usuarias",
+    "Evaluación completa de accesibilidad y lectores de pantalla",
+    "Definiciones institucionales, bases del tratamiento, conservación, canal y aviso",
+    "Evaluación de recuperación, intentos repetidos y MFA; coordinación VPN/SSO con TI",
+    "Revisión y publicación en Hostinger"
+  ]
+}

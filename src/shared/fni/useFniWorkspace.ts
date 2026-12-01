@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from "react";
 
 import { getFniRepository } from "./repository";
 import {
+  defaultIndicatorResponse,
   defaultSubmissionRecord,
   type FniWorkspaceSnapshot,
   type IndicatorResponse,
   type ReviewMap,
   type SchoolCycleRef,
   type SubmissionRecord,
+  type UploadedPdf,
+  type DocumentRequirement,
 } from "./types";
 
 type Updater<T> = T | ((current: T) => T);
@@ -30,11 +33,15 @@ export function useFniWorkspace(ref: SchoolCycleRef | null) {
   const cycleId = ref?.cycleId ?? null;
   const [workspace, setWorkspace] = useState<FniWorkspaceSnapshot | null>(null);
   const workspaceRef = useRef<FniWorkspaceSnapshot | null>(null);
+  const evidenceRef = useRef<Record<string, UploadedPdf[]>>({});
+  const requirementRef = useRef<Record<string, DocumentRequirement>>({});
   const [loading, setLoading] = useState(Boolean(ref));
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!schoolId || !cycleId) {
+      evidenceRef.current = {};
+      requirementRef.current = {};
       workspaceRef.current = null;
       setWorkspace(null);
       setLoading(false);
@@ -50,6 +57,8 @@ export function useFniWorkspace(ref: SchoolCycleRef | null) {
       setLoading(true);
       setError(null);
       workspaceRef.current = null;
+      evidenceRef.current = {};
+      requirementRef.current = {};
       setWorkspace(null);
 
       try {
@@ -78,16 +87,28 @@ export function useFniWorkspace(ref: SchoolCycleRef | null) {
     };
   }, [cycleId, repository, schoolId]);
 
+  const applyManagedFields = (responses: Record<string, IndicatorResponse>) => {
+    const next = { ...responses };
+    for (const [id, files] of Object.entries(evidenceRef.current)) {
+      if (!next[id] && !files.length) continue;
+      next[id] = { ...(next[id] ?? defaultIndicatorResponse()), files, file: files[0] ?? null };
+    }
+    for (const [id, documentRequirement] of Object.entries(requirementRef.current)) {
+      next[id] = { ...(next[id] ?? defaultIndicatorResponse()), documentRequirement };
+    }
+    return next;
+  };
+
   const persistResponses = async (updater: Updater<Record<string, IndicatorResponse>>) => {
     if (!ref) return;
 
     // Escritura optimista: la UI se actualiza primero y luego sincronizamos con la API.
     const currentWorkspace = workspaceRef.current ?? emptyWorkspace();
     const previousWorkspace = currentWorkspace;
-    const nextResponses = resolveUpdater(currentWorkspace.responses, updater);
+    const responses = applyManagedFields(resolveUpdater(currentWorkspace.responses, updater));
     const nextWorkspace = {
       ...currentWorkspace,
-      responses: nextResponses,
+      responses,
     };
 
     workspaceRef.current = nextWorkspace;
@@ -95,12 +116,37 @@ export function useFniWorkspace(ref: SchoolCycleRef | null) {
     setError(null);
 
     try {
-      await repository.saveResponses(ref, nextResponses);
+      await repository.saveResponses(ref, responses);
     } catch (persistError) {
-      workspaceRef.current = previousWorkspace;
-      setWorkspace(previousWorkspace);
+      const current = workspaceRef.current;
+      if (current?.responses === responses) {
+        const restoredWorkspace = { ...current, responses: applyManagedFields(previousWorkspace.responses) };
+        workspaceRef.current = restoredWorkspace;
+        setWorkspace(restoredWorkspace);
+      }
       setError(persistError instanceof Error ? persistError.message : "No se pudo guardar respuestas.");
     }
+  };
+
+  const setEvidence = (indicatorId: string, files: UploadedPdf[]) => {
+    const current = workspaceRef.current;
+    if (!current) return;
+    evidenceRef.current[indicatorId] = files;
+    const next = {
+      ...current,
+      responses: applyManagedFields(current.responses),
+    };
+    workspaceRef.current = next;
+    setWorkspace(next);
+  };
+
+  const setDocumentRequirement = (indicatorId: string, documentRequirement: DocumentRequirement) => {
+    const current = workspaceRef.current;
+    if (!current) return;
+    requirementRef.current[indicatorId] = documentRequirement;
+    const next = { ...current, responses: applyManagedFields(current.responses) };
+    workspaceRef.current = next;
+    setWorkspace(next);
   };
 
   const persistReviews = async (updater: Updater<ReviewMap>) => {
@@ -121,8 +167,12 @@ export function useFniWorkspace(ref: SchoolCycleRef | null) {
     try {
       await repository.saveReviews(ref, nextReviews);
     } catch (persistError) {
-      workspaceRef.current = previousWorkspace;
-      setWorkspace(previousWorkspace);
+      const current = workspaceRef.current;
+      if (current?.reviews === nextReviews) {
+        const restoredWorkspace = { ...current, reviews: previousWorkspace.reviews };
+        workspaceRef.current = restoredWorkspace;
+        setWorkspace(restoredWorkspace);
+      }
       setError(persistError instanceof Error ? persistError.message : "No se pudo guardar revisión.");
     }
   };
@@ -145,8 +195,12 @@ export function useFniWorkspace(ref: SchoolCycleRef | null) {
     try {
       await repository.saveSubmission(ref, nextSubmission);
     } catch (persistError) {
-      workspaceRef.current = previousWorkspace;
-      setWorkspace(previousWorkspace);
+      const current = workspaceRef.current;
+      if (current?.submission === nextSubmission) {
+        const restoredWorkspace = { ...current, submission: previousWorkspace.submission };
+        workspaceRef.current = restoredWorkspace;
+        setWorkspace(restoredWorkspace);
+      }
       setError(persistError instanceof Error ? persistError.message : "No se pudo guardar el envío.");
     }
   };
@@ -159,6 +213,8 @@ export function useFniWorkspace(ref: SchoolCycleRef | null) {
     setError,
     reloadSource: repository.source,
     setResponses: persistResponses,
+    setEvidence,
+    setDocumentRequirement,
     setReviews: persistReviews,
     setSubmission: persistSubmission,
   };

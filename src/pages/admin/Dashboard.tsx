@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { getAuditActionLabel as friendlyActionLabel } from "../../shared/admin/auditLabels";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { ROUTES } from "../../app/routes/routeConfig";
@@ -6,19 +7,12 @@ import type {
   AdminAuditEventDto,
   AdminSessionDto,
   AdminUserDto,
-  CycleSummaryDto,
   SchoolSummaryDto,
 } from "../../shared/admin/apiContracts";
 import { listAuditEvents, listSchools, listSessions, listUsers } from "../../shared/admin/client";
-import {
-  closeManagementCycle,
-  createManagementCycle,
-  getManagementDashboard,
-  reopenManagementCycle,
-  updateManagementCycle,
-} from "../../shared/management/client";
+import { getManagementDashboard } from "../../shared/management/client";
+import MetricCard from "../../shared/ui/MetricCard";
 import type { ManagementDashboardDto } from "../../shared/management/apiContracts";
-import { normalizeSchoolCode, normalizeSchoolName } from "../../shared/fni/schools";
 import { useCycleOptions } from "../../shared/useCycleOptions";
 
 // Centro de control administrativo: usuarios, sesiones, auditoria y salud del ciclo.
@@ -92,25 +86,10 @@ function eventLabel(type: AdminAuditEventDto["type"]) {
   if (type === "LOGIN") return "Ingreso";
   if (type === "LOGOUT") return "Salida";
   if (type === "HEARTBEAT") return "Actividad";
-  if (type === "ROLE_SWITCH") return "Cambio de rol";
+  if (type === "ROLE_SWITCH") return "Vista de perfil";
   return "Cambio";
 }
 
-function friendlyActionLabel(action: string) {
-  if (action === "RESPONSES_SAVED") return "Respuestas guardadas";
-  if (action === "REVIEWS_SAVED") return "Revisión guardada";
-  if (action === "SUBMISSION_SAVED") return "Envío guardado";
-  if (action === "DOCUMENT_UPLOADED") return "Documento subido";
-  if (action === "PASSWORD_CHANGED") return "Contraseña actualizada";
-  if (action === "PASSWORD_RECOVERY_REQUESTED") return "Solicitud de recuperación";
-  if (action === "PASSWORD_RECOVERY_RESOLVED") return "Solicitud resuelta";
-
-  return action
-    .toLowerCase()
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
 
 function summarizeAuditEvent(event: AdminAuditEventDto) {
   const action = getMetaAction(event);
@@ -154,7 +133,7 @@ function summarizeAuditEvent(event: AdminAuditEventDto) {
   }
 
   if (event.type === "ROLE_SWITCH") {
-    return "Cambió el rol activo.";
+    return getMetaAction(event) === "PROFILE_PREVIEW_STARTED" ? "Abrió una vista de perfil en modo consulta." : "Volvió a su perfil de plataforma.";
   }
 
   if (event.type === "LOGIN") {
@@ -181,124 +160,6 @@ function eventTone(event: AdminAuditEventDto): Tone {
   if (event.type === "CHANGE") return "blue";
   if (event.type === "LOGIN") return "green";
   return "slate";
-}
-
-function MetricCard({
-  title,
-  value,
-  subtitle,
-  tone,
-}: {
-  title: string;
-  value: string | number;
-  subtitle: string;
-  tone: Tone;
-}) {
-  const styles = {
-    blue: { shell: "border-blue-200 bg-gradient-to-br from-blue-50 via-white to-white", value: "text-blue-700", accent: "bg-blue-500" },
-    amber: { shell: "border-amber-200 bg-gradient-to-br from-amber-50 via-white to-white", value: "text-amber-700", accent: "bg-amber-500" },
-    green: { shell: "border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-white", value: "text-emerald-700", accent: "bg-emerald-500" },
-    rose: { shell: "border-rose-200 bg-gradient-to-br from-rose-50 via-white to-white", value: "text-rose-700", accent: "bg-rose-500" },
-    slate: { shell: "border-slate-200 bg-gradient-to-br from-slate-50 via-white to-white", value: "text-slate-700", accent: "bg-slate-500" },
-  }[tone];
-
-  return (
-    <div className={`fni-metric-card ${styles.shell}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{title}</div>
-        <span className={`mt-1 h-2.5 w-10 rounded-full ${styles.accent}`} />
-      </div>
-      <div className={`mt-4 text-4xl font-semibold tracking-tight ${styles.value}`}>{value}</div>
-      <div className="mt-2 text-sm leading-6 text-slate-600">{subtitle}</div>
-    </div>
-  );
-}
-
-type CycleMode = "edit" | "create";
-type CycleBusyAction = "create" | "update" | "close" | "reopen";
-
-type CycleFormState = {
-  id: string;
-  name: string;
-  startsAt: string;
-  endsAt: string;
-};
-
-function formatDateInput(value: string | null) {
-  if (!value) return "";
-
-  const dateMatch = /^(\d{4}-\d{2}-\d{2})/.exec(value);
-  if (dateMatch) {
-    return dateMatch[1];
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-
-  const year = String(date.getFullYear());
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function buildCycleFormFromCycle(cycle: CycleSummaryDto): CycleFormState {
-  return {
-    id: cycle.id,
-    name: cycle.name,
-    startsAt: formatDateInput(cycle.startsAt),
-    endsAt: formatDateInput(cycle.endsAt),
-  };
-}
-
-function buildNextCycleId(cycles: CycleSummaryDto[]) {
-  const numericIds = cycles
-    .filter((cycle) => /^\d+$/.test(cycle.id))
-    .map((cycle) => Number.parseInt(cycle.id, 10))
-    .filter((value) => Number.isFinite(value));
-
-  const baseCandidate =
-    numericIds.length > 0 ? Math.max(...numericIds) + 1 : new Date().getFullYear() + 1;
-  let candidate = baseCandidate;
-
-  while (cycles.some((cycle) => cycle.id === String(candidate))) {
-    candidate += 1;
-  }
-
-  return String(candidate);
-}
-
-function buildNewCycleForm(cycles: CycleSummaryDto[]): CycleFormState {
-  const nextId = buildNextCycleId(cycles);
-
-  return {
-    id: nextId,
-    name: `Ciclo ${nextId}`,
-    startsAt: "",
-    endsAt: "",
-  };
-}
-
-function validateCycleForm(form: CycleFormState, mode: CycleMode) {
-  if (mode === "create") {
-    const cycleId = form.id.trim();
-    if (!cycleId) {
-      return "Debes indicar el id del nuevo ciclo.";
-    }
-
-    if (!/^[A-Za-z0-9_-]+$/.test(cycleId)) {
-      return "El id del ciclo solo puede usar letras, numeros, guiones y guion bajo.";
-    }
-  }
-
-  if (!form.name.trim()) {
-    return "Debes indicar el nombre visible del ciclo.";
-  }
-
-  if (form.startsAt && form.endsAt && form.endsAt < form.startsAt) {
-    return "La fecha de termino no puede ser anterior a la fecha de inicio.";
-  }
-
-  return null;
 }
 
 export default function AdminDashboard() {
@@ -379,28 +240,12 @@ export default function AdminDashboard() {
           ],
     [cycle, cycleId, cycles]
   );
-  const [cycleMode, setCycleMode] = useState<CycleMode>("edit");
-  const [cycleForm, setCycleForm] = useState<CycleFormState>(() => buildNewCycleForm(cycleOptions));
-  const [cycleBusyAction, setCycleBusyAction] = useState<CycleBusyAction | null>(null);
-  const [cycleActionError, setCycleActionError] = useState<string | null>(null);
-  const [cycleActionNotice, setCycleActionNotice] = useState<string | null>(null);
-  const isCycleBusy = cycleBusyAction !== null;
-  const isClosedSelectedCycle = cycleMode === "edit" && Boolean(cycle?.isClosed);
-  const cycleFieldsDisabled = isCycleBusy || isClosedSelectedCycle;
-
-  useEffect(() => {
-    if (cycleMode === "edit" && cycle) {
-      setCycleForm(buildCycleFormFromCycle(cycle));
-    }
-  }, [cycle, cycleMode]);
-
   const usersSummary = useMemo(() => {
     const active = users.filter((user) => user.status === "ACTIVE").length;
     const invited = users.filter((user) => user.status === "INVITED").length;
     const disabled = users.filter((user) => user.status === "DISABLED").length;
-    const admins = users.filter((user) => user.roles.includes("ADMIN")).length;
 
-    return { active, invited, disabled, admins };
+    return { active, invited, disabled };
   }, [users]);
 
   const sessionsSummary = useMemo(() => {
@@ -452,13 +297,6 @@ export default function AdminDashboard() {
     };
   }, [audit]);
 
-  const documentQueue = useMemo(() => {
-    return [...cycleSchools]
-      .filter((school) => (school.missingEvidenceCount ?? 0) > 0)
-      .sort((left, right) => (right.missingEvidenceCount ?? 0) - (left.missingEvidenceCount ?? 0))
-      .slice(0, 5);
-  }, [cycleSchools]);
-
   const adminQueue = useMemo(() => {
     const items = [
       {
@@ -466,7 +304,7 @@ export default function AdminDashboard() {
         title: `${cycleIssues.length} temas del ciclo requieren seguimiento`,
         description: "Observaciones y bloqueos abiertos que deben revisarse desde el panel.",
         href: `${ROUTES.foundation.dashboard}?cycleId=${encodeURIComponent(cycleId)}`,
-        action: "Abrir dashboard",
+        action: "Abrir panel del ciclo",
         tone: cycleIssues.length > 0 ? ("amber" as const) : ("slate" as const),
         visible: cycleIssues.length > 0,
       },
@@ -520,7 +358,7 @@ export default function AdminDashboard() {
       {
         key: "documents",
         title: `${governanceSummary.schoolsWithMissingEvidence.length} colegios con evidencia pendiente`,
-        description: `${governanceSummary.missingEvidenceTotal} archivos faltantes en el ciclo seleccionado.`,
+        description: `${governanceSummary.missingEvidenceTotal} indicadores sin evidencia documental.`,
         href: `${ROUTES.foundation.schools}?cycleId=${encodeURIComponent(cycleId)}`,
         action: "Abrir colegios",
         tone:
@@ -544,40 +382,12 @@ export default function AdminDashboard() {
     usersSummary.invited,
   ]);
 
-  const quickActions = useMemo(() => {
-    return [
-      {
-        title: "Panel del ciclo",
-        description: "Seguimiento del ciclo, colegios críticos y revisión priorizada.",
-        href: `${ROUTES.foundation.dashboard}?cycleId=${encodeURIComponent(cycleId)}`,
-        action: "Abrir panel",
-      },
-      {
-        title: "Colegios",
-        description: "Seguimiento de envíos, estados y accesos por establecimiento.",
-        href: `${ROUTES.foundation.schools}?cycleId=${encodeURIComponent(cycleId)}`,
-        action: "Ver colegios",
-      },
-      {
-        title: "Usuarios",
-        description: "Gestión de cuentas, roles y contraseñas.",
-        href: ROUTES.admin.users,
-        action: "Gestionar usuarios",
-      },
-      {
-        title: "Actividad",
-        description: "Registro de cambios importantes, ingresos y acciones de control.",
-        href: ROUTES.admin.audit,
-        action: "Abrir actividad",
-      },
-      {
-        title: "Documentos del ciclo",
-        description: "Acceso directo a los colegios con archivos faltantes o pendientes de revisión.",
-        href: `${ROUTES.foundation.schools}?cycleId=${encodeURIComponent(cycleId)}`,
-        action: "Ver documentos",
-      },
-    ];
-  }, [cycleId]);
+  const quickActions = useMemo(() => [
+    { title: "Usuarios", description: "Gestiona las cuentas y los perfiles permitidos.", href: ROUTES.admin.users, action: "Gestionar usuarios" },
+    { title: "Accesos", description: "Consulta las sesiones y el último acceso de cada usuario.", href: ROUTES.admin.sessions, action: "Ver accesos" },
+    { title: "Actividad", description: "Revisa los cambios y sus responsables.", href: ROUTES.admin.audit, action: "Ver actividad" },
+    { title: "Documentos", description: "Consulta los archivos y filtra por colegio, ciclo o tipo.", href: ROUTES.foundation.documents, action: "Ver documentos" },
+  ], []);
 
   const recentSensitiveEvents = useMemo(() => {
     return auditSummary.sensitiveEvents.slice(0, 5);
@@ -587,143 +397,10 @@ export default function AdminDashboard() {
     const nextSearchParams = new URLSearchParams(searchParams);
     nextSearchParams.set("cycleId", nextCycle);
     setSearchParams(nextSearchParams);
-    setCycleMode("edit");
-    setCycleActionError(null);
-    setCycleActionNotice(null);
   };
 
   const onRefresh = () => {
     setRefreshVersion((current) => current + 1);
-  };
-
-  const beginCreateCycle = () => {
-    setCycleMode("create");
-    setCycleForm(buildNewCycleForm(cycles));
-    setCycleActionError(null);
-    setCycleActionNotice(null);
-  };
-
-  const restoreSelectedCycle = () => {
-    if (!cycle) return;
-
-    setCycleMode("edit");
-    setCycleForm(buildCycleFormFromCycle(cycle));
-    setCycleActionError(null);
-    setCycleActionNotice(null);
-  };
-
-  const onCycleFormChange = (patch: Partial<CycleFormState>) => {
-    setCycleForm((current) => ({
-      ...current,
-      ...patch,
-    }));
-  };
-
-  const onSaveCycle = async () => {
-    if (cycleMode === "edit" && cycle?.isClosed) {
-      setCycleActionError("El ciclo esta cerrado. Debe reabrirse antes de editar su configuracion.");
-      setCycleActionNotice(null);
-      return;
-    }
-
-    const validationError = validateCycleForm(cycleForm, cycleMode);
-    if (validationError) {
-      setCycleActionError(validationError);
-      setCycleActionNotice(null);
-      return;
-    }
-
-    setCycleBusyAction(cycleMode === "create" ? "create" : "update");
-    setCycleActionError(null);
-    setCycleActionNotice(null);
-
-    try {
-      if (cycleMode === "create") {
-        const created = await createManagementCycle({
-          id: cycleForm.id.trim(),
-          name: cycleForm.name.trim(),
-          startsAt: cycleForm.startsAt || null,
-          endsAt: cycleForm.endsAt || null,
-        });
-
-        setDashboard((current) => ({
-          cycle: created,
-          schools: current && current.cycle.id === created.id ? current.schools : [],
-          issues: current && current.cycle.id === created.id ? current.issues : [],
-        }));
-        setCycleForm(buildCycleFormFromCycle(created));
-        const nextSearchParams = new URLSearchParams(searchParams);
-        nextSearchParams.set("cycleId", created.id);
-        setSearchParams(nextSearchParams);
-        setCycleMode("edit");
-        setCycleActionNotice(`Ciclo ${created.name} creado y abierto correctamente.`);
-        setRefreshVersion((current) => current + 1);
-        return;
-      }
-
-      if (!cycle) return;
-
-      const updated = await updateManagementCycle(cycle.id, {
-        name: cycleForm.name.trim(),
-        startsAt: cycleForm.startsAt || null,
-        endsAt: cycleForm.endsAt || null,
-      });
-
-      setDashboard((current) => (current ? { ...current, cycle: updated } : current));
-      setCycleForm(buildCycleFormFromCycle(updated));
-      setCycleActionNotice(`Configuracion de ${updated.name} actualizada.`);
-      setRefreshVersion((current) => current + 1);
-    } catch (saveError) {
-      setCycleActionError(
-        saveError instanceof Error ? saveError.message : "No se pudo guardar el ciclo."
-      );
-    } finally {
-      setCycleBusyAction(null);
-    }
-  };
-
-  const onCloseCycle = async () => {
-    if (!cycle || cycle.isClosed) return;
-
-    setCycleBusyAction("close");
-    setCycleActionError(null);
-    setCycleActionNotice(null);
-
-    try {
-      const closed = await closeManagementCycle(cycle.id);
-      setDashboard((current) => (current ? { ...current, cycle: closed } : current));
-      setCycleForm(buildCycleFormFromCycle(closed));
-      setCycleActionNotice(`${closed.name} fue cerrado correctamente.`);
-      setRefreshVersion((current) => current + 1);
-    } catch (closeError) {
-      setCycleActionError(
-        closeError instanceof Error ? closeError.message : "No se pudo cerrar el ciclo."
-      );
-    } finally {
-      setCycleBusyAction(null);
-    }
-  };
-
-  const onReopenCycle = async () => {
-    if (!cycle || !cycle.isClosed) return;
-
-    setCycleBusyAction("reopen");
-    setCycleActionError(null);
-    setCycleActionNotice(null);
-
-    try {
-      const reopened = await reopenManagementCycle(cycle.id);
-      setDashboard((current) => (current ? { ...current, cycle: reopened } : current));
-      setCycleForm(buildCycleFormFromCycle(reopened));
-      setCycleActionNotice(`${reopened.name} fue reabierto correctamente.`);
-      setRefreshVersion((current) => current + 1);
-    } catch (reopenError) {
-      setCycleActionError(
-        reopenError instanceof Error ? reopenError.message : "No se pudo reabrir el ciclo."
-      );
-    } finally {
-      setCycleBusyAction(null);
-    }
   };
 
   return (
@@ -754,24 +431,11 @@ export default function AdminDashboard() {
           </select>
 
           <button type="button" onClick={onRefresh} className="fni-toolbar-button">
-            Refrescar
+            Actualizar
           </button>
 
-          <button
-            type="button"
-            onClick={beginCreateCycle}
-            disabled={loading || cyclesLoading || isCycleBusy}
-            className={cycleMode === "create" ? "fni-toolbar-button" : "fni-toolbar-button-primary"}
-          >
-            {cycleMode === "create" ? "Nuevo ciclo en edicion" : "Nuevo ciclo"}
-          </button>
 
-          <Link
-            to={`${ROUTES.foundation.dashboard}?cycleId=${encodeURIComponent(cycleId)}`}
-            className="fni-toolbar-button"
-          >
-            Abrir dashboard
-          </Link>
+
         </div>
       </div>
 
@@ -780,7 +444,7 @@ export default function AdminDashboard() {
       )}
 
       {error && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
           {error}
         </div>
       )}
@@ -791,7 +455,7 @@ export default function AdminDashboard() {
 
       {!loading && cycle && (
         <>
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard
               title="Ciclos configurados"
               value={cycles.length}
@@ -813,22 +477,17 @@ export default function AdminDashboard() {
             <MetricCard
               title="Cambios importantes hoy"
               value={auditSummary.todaySensitive}
-              subtitle={`${usersSummary.admins} usuarios con rol administrador`}
+              subtitle="Cambios en usuarios, documentos y ciclos"
               tone="rose"
             />
-            <MetricCard
-              title="Evidencias pendientes"
-              value={governanceSummary.missingEvidenceTotal}
-              subtitle={`${governanceSummary.schoolsWithMissingEvidence.length} colegios con documentos pendientes`}
-              tone="amber"
-            />
+
           </div>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
-                  <h2 className="text-lg font-semibold text-slate-900">Cola administrativa</h2>
+                  <h2 className="text-lg font-semibold text-slate-900">Pendientes administrativos</h2>
                   <p className="mt-1 text-sm text-slate-600">Pendientes que requieren atención.</p>
                 </div>
 
@@ -842,7 +501,7 @@ export default function AdminDashboard() {
               </div>
 
               {adminQueue.length === 0 ? (
-                <div className="fni-empty-state-panel mt-4 min-h-[200px]">
+                <div className="fni-empty-state-panel mt-4">
                   No hay pendientes relevantes. El sistema está listo para el ciclo seleccionado.
                 </div>
               ) : (
@@ -865,301 +524,16 @@ export default function AdminDashboard() {
               )}
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-900">Gestión de ciclos</h2>
-                  <p className="mt-1 text-sm text-slate-600">
-                    Resumen del ciclo y edición de su configuración.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <span
-                    className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${badgeTone(
-                      cycle.isClosed ? "slate" : "blue"
-                    )}`}
-                  >
-                    {cycle.isClosed ? "Cerrado" : "Activo"}
-                  </span>
-                  <span
-                    className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${badgeTone(
-                      "green"
-                    )}`}
-                  >
-                    {cycleSchools.length} colegios
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <div className="grid grid-cols-1 gap-3 text-sm text-slate-600">
-                  <div className="flex items-center justify-between gap-4">
-                    <span>Nombre del ciclo</span>
-                    <span className="font-semibold text-slate-900">{cycle.name}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span>Inicio</span>
-                    <span className="font-semibold text-slate-900">{formatDate(cycle.startsAt)}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span>Término</span>
-                    <span className="font-semibold text-slate-900">{formatDate(cycle.endsAt)}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span>Cierre registrado</span>
-                    <span className="font-semibold text-slate-900">{formatDate(cycle.closedAt)}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span>Colegios con envío</span>
-                    <span className="font-semibold text-slate-900">
-                      {governanceSummary.submittedCount}/{cycleSchools.length}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span>Observaciones abiertas</span>
-                    <span className="font-semibold text-slate-900">{cycleIssues.length}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span>Colegios bloqueados</span>
-                    <span className="font-semibold text-slate-900">{governanceSummary.blockedSchools}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 gap-3">
-                <Link
-                  to={`${ROUTES.foundation.dashboard}?cycleId=${encodeURIComponent(cycleId)}`}
-                  className="fni-toolbar-button text-center"
-                >
-                  Ir al dashboard del ciclo
-                </Link>
-                <Link
-                  to={`${ROUTES.foundation.schools}?cycleId=${encodeURIComponent(cycleId)}`}
-                  className="fni-toolbar-button text-center"
-                >
-                  Ver colegios del ciclo
-                </Link>
-              </div>
-
-              {cycleActionError && (
-                <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-                  {cycleActionError}
-                </div>
-              )}
-
-              {cycleActionNotice && (
-                <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-                  {cycleActionNotice}
-                </div>
-              )}
-
-              <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${badgeTone(
-                      cycleMode === "create" ? "amber" : cycle.isClosed ? "green" : "blue"
-                    )}`}
-                  >
-                    {cycleMode === "create" ? "Nuevo ciclo" : cycle.isClosed ? "Cerrado" : "Activo"}
-                  </span>
-                  <span className="text-xs font-medium text-slate-500">
-                    {cycleMode === "create"
-                      ? "Preparando un nuevo ciclo."
-                      : "Edita nombre y fechas, o cambia su estado."}
-                  </span>
-                </div>
-
-                <div className="mt-4 grid grid-cols-1 gap-4">
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div>
-                      <label className="fni-field-label">Id del ciclo</label>
-                      <input
-                        value={cycleForm.id}
-                        disabled={cycleMode === "edit" || isCycleBusy}
-                        onChange={(event) => onCycleFormChange({ id: event.target.value })}
-                        className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
-                          cycleMode === "edit" || isCycleBusy
-                            ? "cursor-not-allowed bg-slate-100 text-slate-500"
-                            : "bg-white"
-                        }`}
-                        placeholder="2027"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="fni-field-label">Nombre visible</label>
-                      <input
-                        value={cycleForm.name}
-                        disabled={cycleFieldsDisabled}
-                        onChange={(event) => onCycleFormChange({ name: event.target.value })}
-                        className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
-                          cycleFieldsDisabled ? "cursor-not-allowed bg-slate-100 text-slate-500" : "bg-white"
-                        }`}
-                        placeholder="Ciclo 2027"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div>
-                      <label className="fni-field-label">Fecha de inicio</label>
-                      <input
-                        type="date"
-                        value={cycleForm.startsAt}
-                        disabled={cycleFieldsDisabled}
-                        onChange={(event) => onCycleFormChange({ startsAt: event.target.value })}
-                        className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
-                          cycleFieldsDisabled ? "cursor-not-allowed bg-slate-100 text-slate-500" : "bg-white"
-                        }`}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="fni-field-label">Fecha de termino</label>
-                      <input
-                        type="date"
-                        value={cycleForm.endsAt}
-                        disabled={cycleFieldsDisabled}
-                        onChange={(event) => onCycleFormChange({ endsAt: event.target.value })}
-                        className={`mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm ${
-                          cycleFieldsDisabled ? "cursor-not-allowed bg-slate-100 text-slate-500" : "bg-white"
-                        }`}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => void onSaveCycle()}
-                      disabled={isCycleBusy || isClosedSelectedCycle}
-                      className={
-                        isCycleBusy || isClosedSelectedCycle
-                          ? "fni-toolbar-button opacity-70"
-                          : "fni-toolbar-button-primary"
-                      }
-                    >
-                      {cycleBusyAction === "create"
-                        ? "Abriendo ciclo..."
-                        : cycleBusyAction === "update"
-                        ? "Guardando..."
-                        : cycleMode === "create"
-                        ? "Abrir ciclo"
-                        : cycle.isClosed
-                        ? "Ciclo cerrado"
-                        : "Guardar configuracion"}
-                    </button>
-
-                    {cycleMode === "create" ? (
-                      <button
-                        type="button"
-                        onClick={restoreSelectedCycle}
-                        disabled={isCycleBusy}
-                        className="fni-toolbar-button"
-                      >
-                        Cancelar nuevo ciclo
-                      </button>
-                    ) : cycle.isClosed ? (
-                      <button
-                        type="button"
-                        onClick={() => void onReopenCycle()}
-                        disabled={isCycleBusy}
-                        className="fni-toolbar-button"
-                      >
-                        {cycleBusyAction === "reopen" ? "Reabriendo..." : "Reabrir ciclo"}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => void onCloseCycle()}
-                        disabled={isCycleBusy}
-                        className="fni-toolbar-button"
-                      >
-                        {cycleBusyAction === "close" ? "Cerrando..." : "Cerrar ciclo"}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
+            <section className="fni-data-panel" aria-labelledby="admin-cycle-heading">
+              <h2 id="admin-cycle-heading" className="text-lg font-semibold text-slate-900">Ciclo seleccionado</h2>
+              <p className="mt-2 text-base font-semibold text-slate-900">{cycle.name}</p>
+              <span className="mt-2 inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-sm text-slate-700">{cycle.isClosed ? "Cerrado" : "Activo"}</span>
+              <p className="mt-4 text-sm leading-6 text-slate-600">Consulta el avance y administra las fechas y el cierre desde el panel del ciclo.</p>
+              <Link to={ROUTES.foundation.dashboard + "?cycleId=" + encodeURIComponent(cycleId)} className="fni-toolbar-button mt-4">Abrir panel del ciclo</Link>
+            </section>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">Control documental</h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Colegios con evidencias faltantes y acceso directo a sus documentos.
-                </p>
-              </div>
 
-              <span
-                className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${badgeTone(
-                  documentQueue.length > 0 ? "amber" : "green"
-                )}`}
-              >
-                {documentQueue.length > 0
-                  ? `${documentQueue.length} colegios con faltantes visibles`
-                  : "Sin faltantes documentales"}
-              </span>
-            </div>
-
-            {documentQueue.length === 0 ? (
-              <div className="fni-empty-state-panel mt-4 min-h-[160px]">
-                No hay colegios con evidencias faltantes en el ciclo seleccionado.
-              </div>
-            ) : (
-              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {documentQueue.map((school) => (
-                  <div
-                    key={school.id}
-                    className="rounded-2xl border border-slate-200 bg-slate-50 p-4"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="text-sm font-semibold text-slate-900">{normalizeSchoolCode(school.code)}</div>
-                        <div className="mt-1 text-sm text-slate-700">
-                          {normalizeSchoolName(normalizeSchoolCode(school.code), school.name)}
-                        </div>
-                      </div>
-
-                      <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
-                        {school.missingEvidenceCount} faltantes
-                      </span>
-                    </div>
-
-                    <div className="mt-3 text-xs text-slate-500">
-                      Completitud: {Math.round(school.completionPct)}% / Estado: {school.status}
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Link
-                        to={`/foundation/schools/${encodeURIComponent(
-                          school.id
-                        )}/documents?cycleId=${encodeURIComponent(
-                          cycleId
-                        )}&schoolLabel=${encodeURIComponent(`${normalizeSchoolCode(school.code)} - ${normalizeSchoolName(normalizeSchoolCode(school.code), school.name)}`)}`}
-                        className="fni-toolbar-button"
-                      >
-                        Ver documentos
-                      </Link>
-                      <Link
-                        to={`/foundation/schools/${encodeURIComponent(
-                          school.id
-                        )}/review?cycleId=${encodeURIComponent(
-                          cycleId
-                        )}&schoolLabel=${encodeURIComponent(`${normalizeSchoolCode(school.code)} - ${normalizeSchoolName(normalizeSchoolCode(school.code), school.name)}`)}`}
-                        className="fni-toolbar-button"
-                      >
-                        Ir a revisión
-                      </Link>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1207,7 +581,7 @@ export default function AdminDashboard() {
               </div>
 
               {recentSensitiveEvents.length === 0 ? (
-                <div className="fni-empty-state-panel mt-4 min-h-[220px]">
+                <div className="fni-empty-state-panel mt-4">
                   No hay cambios recientes para mostrar.
                 </div>
               ) : (

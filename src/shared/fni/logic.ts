@@ -1,6 +1,8 @@
 import type { IndicatorSchema, Question, YesNoNA } from "./schema/evaluacionSchema";
 import {
   defaultIndicatorResponse,
+  getIndicatorFiles,
+  getDocumentRequirement,
   type IndicatorCompletionStatus,
   type IndicatorResponse,
   type ResponseAnswer,
@@ -79,7 +81,8 @@ export function calcIndicatorPct(
   const visibleQuestions = indicator.questions.filter((question) =>
     isQuestionVisible(question, response.answers)
   );
-  const hasUploadedPdf = Boolean(response.file?.downloadUrl || response.file?.dataUrl || response.file?.name);
+  const hasUploadedPdf = getIndicatorFiles(response).length > 0;
+  const needsPdf = indicator.hasDocumentFields && !getDocumentRequirement(response).notApplicable;
 
   const numericQuestions = visibleQuestions.filter(
     (question): question is Extract<Question, { kind: "number" }> => question.kind === "number"
@@ -90,7 +93,7 @@ export function calcIndicatorPct(
     if (typeof value === "number") {
       const normalized = value >= 0 && value <= 1 ? value * 100 : value;
       const clamped = clamp(normalized);
-      if (indicator.hasDocumentFields && !hasUploadedPdf && clamped >= 100) return 0;
+      if (needsPdf && !hasUploadedPdf && clamped >= 100) return 0;
       return clamped;
     }
 
@@ -118,7 +121,7 @@ export function calcIndicatorPct(
 
     if ([hasDocument, isUpdated].some((value) => value == null || value === "NA")) return null;
     if (hasDocument === "NO" || isUpdated === "NO") return 0;
-    if (!hasUploadedPdf) return 0;
+    if (needsPdf && !hasUploadedPdf) return 0;
     return 100;
   }
 
@@ -126,7 +129,7 @@ export function calcIndicatorPct(
     const hasDocument = getAnswer("hasDocument");
     if (hasDocument == null || hasDocument === "NA") return null;
     if (hasDocument === "NO") return 0;
-    if (!hasUploadedPdf) return 0;
+    if (needsPdf && !hasUploadedPdf) return 0;
     return 100;
   }
 
@@ -134,14 +137,14 @@ export function calcIndicatorPct(
     const answer = getAnswer(yesNoQuestions[0].key);
     if (answer == null || answer === "NA") return null;
     if (answer === "NO") return 0;
-    if (indicator.hasDocumentFields && !hasUploadedPdf) return 0;
+    if (needsPdf && !hasUploadedPdf) return 0;
     return 100;
   }
 
   const values = yesNoQuestions.map((question) => getAnswer(question.key));
   if (values.some((value) => value == null || value === "NA")) return null;
   if (values.some((value) => value === "NO")) return 0;
-  if (indicator.hasDocumentFields && !hasUploadedPdf) return 0;
+  if (needsPdf && !hasUploadedPdf) return 0;
   return 100;
 }
 

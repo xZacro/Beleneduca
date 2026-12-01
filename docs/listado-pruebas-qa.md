@@ -2,12 +2,14 @@
 
 Este documento organiza las pruebas que ejecutaremos sobre el portal para validar un cambio antes de entregarlo o publicarlo.
 
+Los criterios de usabilidad, accesibilidad y seguridad, junto con el registro de su primera aplicacion a Documentos, se mantienen en la [lista de QA manual](qa-manual-checklist.md#11-criterios-para-las-mejoras-de-documentos). La [guia de contribucion](guia-contribucion.md#criterios-de-desarrollo-adoptados) explica como seleccionarlos y registrar evidencia sin duplicar fichas.
+
 ## 1. Preparacion
 
 - [ ] Levantar la API local con `npm run api`.
 - [ ] Levantar el frontend con `npm run dev`.
 - [ ] Confirmar que el frontend apunte a la API correcta.
-- [ ] Verificar que existan usuarios de prueba para admin, fundacion y colegio.
+- [ ] Verificar que existan usuarios de prueba para Administrador de plataforma, admin, fundacion y colegio.
 - [ ] Si se probara Prisma, asegurar que la base este preparada y sembrada.
 
 ## 2. Pruebas automatizadas
@@ -23,6 +25,7 @@ Este documento organiza las pruebas que ejecutaremos sobre el portal para valida
 
 - [ ] Abrir la pantalla de login.
 - [ ] Iniciar sesion como administrador.
+- [ ] Iniciar sesion como Administrador de plataforma.
 - [ ] Iniciar sesion como fundacion.
 - [ ] Iniciar sesion como colegio.
 - [ ] Confirmar que cada rol entra a su panel correcto.
@@ -65,12 +68,13 @@ Este documento organiza las pruebas que ejecutaremos sobre el portal para valida
 
 - [ ] Abrir el dashboard administrativo.
 - [ ] Revisar la lista de usuarios.
-- [ ] Crear o editar un usuario de prueba.
-- [ ] Resetear contrasena de un usuario.
+- [ ] Crear o editar un usuario de prueba de Colegio como admin y comprobar que no puede modificar perfiles internos.
+- [ ] Resetear contrasena de un usuario permitido para el rol.
 - [ ] Revisar sesiones activas.
 - [ ] Abrir auditoria.
 - [ ] Revisar gestion de ciclos.
-- [ ] Probar abrir, cerrar y reabrir ciclos segun permisos.
+- [ ] Probar las acciones permitidas de ciclos y comprobar que reabrir requiere Administrador de plataforma y un motivo.
+- [ ] Revisar el panel `/platform` y las protecciones de perfiles segun la lista de QA manual.
 - [ ] Intentar acceder a pantallas fuera del rol esperado.
 
 ## 7. Validaciones tecnicas
@@ -104,6 +108,8 @@ Este documento organiza las pruebas que ejecutaremos sobre el portal para valida
 8. Nuevo flujo.
 
 ## 10. Criterio de salida
+
+La mejora transversal del 23-11-2026 de Seguridad y privacidad se verifica en la [seccion 39 de QA](qa-manual-checklist.md#39-seguridad-y-privacidad-en-todos-los-perfiles), con alcance, evidencia y pendientes en su [ficha](seguridad-privacidad.md). Incluye conservacion del ingreso existente, politica de nuevas claves, revocacion de otras sesiones y bloqueo de cambios durante vistas de perfiles. Los resultados tecnicos no cierran por si solos la validacion con usuarios ni la definicion institucional de privacidad.
 
 - [ ] Ningun flujo critico queda bloqueado.
 - [ ] No hay acceso indebido entre roles.

@@ -1,10 +1,12 @@
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import {
   buildCatalogAreaDtosFromSchema,
   buildCatalogIndicatorDtosFromSchema,
   buildFoundationSchoolRows,
+  defaultIndicatorResponse,
   DEMO_SCHOOLS,
   DEFAULT_CYCLES,
   loadAreasSchema,
@@ -13,6 +15,17 @@ import {
   isRecord,
 } from "./fni-domain.mjs";
 import { resolveApiDataDir } from "./fni-data-dir.mjs";
+import { assertPermanentDeletionPlan, buildPermanentDeletionPlan } from "./fni-permanent-deletion.mjs";
+import { assertCatalogDeletionPlan, buildCatalogDeletionPlan, buildDocumentCatalog } from "./fni-document-catalog.mjs";
+import { assertRestorable, clearedTrashFields, isRecoverable, serializeTrashItem, trashFields } from "./fni-document-recovery.mjs";
+import { assertPdfRequired, assertRequirementCurrent, nextRequirementTime, serializeDocumentRequirement } from "./fni-document-requirements.mjs";
+import {
+  assertEvidenceEditable,
+  DocumentError,
+  getLegacyDocumentId,
+  serializeEvidence,
+  serializePermanentDocument,
+} from "./fni-documents.mjs";
 
 // Persistencia JSON: pensada para desarrollo local y pruebas sin base externa.
 const dataDir = resolveApiDataDir();
@@ -21,6 +34,9 @@ const dbPath = path.join(dataDir, "db.json");
 function defaultDb() {
   return {
     workspaces: {},
+    evidences: {},
+    permanentDocuments: {},
+    documentRequirements: {},
     meta: {
       cycles: {},
       catalogIndicators: {},
@@ -54,13 +70,15 @@ async function readDb() {
       ...defaultDb(),
       ...parsed,
       workspaces: isRecord(parsed.workspaces) ? parsed.workspaces : {},
+      documentRequirements: isRecord(parsed.documentRequirements) ? parsed.documentRequirements : {},
       meta: {
         ...defaultDb().meta,
         ...(isRecord(parsed.meta) ? parsed.meta : {}),
       },
     };
-  } catch {
-    return defaultDb();
+  } catch (error) {
+    if (error.code === "ENOENT") return defaultDb();
+    throw error;
   }
 }
 
@@ -72,7 +90,17 @@ function updateDb(mutator) {
     const result = await mutator(db);
     db.meta.updatedAt = new Date().toISOString();
     await mkdir(dataDir, { recursive: true });
-    await writeFile(dbPath, `${JSON.stringify(db, null, 2)}\n`, "utf8");
+    const pendingPath = `${dbPath}.tmp`;
+    await writeFile(pendingPath, `${JSON.stringify(db, null, 2)}\n`, "utf8");
+    // Windows puede mantener abierta una lectura justo al reemplazar el archivo.
+    // El reintento conserva el reemplazo atomico y la cola de escrituras.
+    for (let attempt = 0; ; attempt += 1) {
+      try { await rename(pendingPath, dbPath); break; }
+      catch (error) {
+        if (process.platform !== "win32" || !["EPERM", "EACCES", "EBUSY"].includes(error.code) || attempt >= 5) throw error;
+        await delay(10 * (attempt + 1));
+      }
+    }
     return result;
   });
 
@@ -82,19 +110,106 @@ function updateDb(mutator) {
 
 function getWorkspaceSnapshot(db, ref) {
   const key = workspaceKey(ref);
-  return normalizeWorkspaceSnapshot(db.workspaces[key]);
+  const snapshot = normalizeWorkspaceSnapshot(db.workspaces[key]);
+  snapshot.responses = Object.fromEntries(Object.entries(snapshot.responses).map(([id, response]) =>
+    [id, { ...response, files: [], file: null }]
+  ));
+  for (const row of Object.values(db.evidences)) {
+    if (row.deletedAt || row.schoolId !== ref.schoolId || row.cycleId !== ref.cycleId) continue;
+    const response = snapshot.responses[row.indicatorId] ??= defaultIndicatorResponse();
+    response.files.push(serializeEvidence(row));
+    response.file = response.files[0];
+  }
+  for (const row of Object.values(db.documentRequirements)) {
+    if (row.schoolId !== ref.schoolId || row.cycleId !== ref.cycleId) continue;
+    const response = snapshot.responses[row.indicatorId] ??= defaultIndicatorResponse();
+    response.documentRequirement = serializeDocumentRequirement(row);
+  }
+  return snapshot;
 }
 
 function setWorkspaceSnapshot(db, ref, snapshotPatch) {
   const key = workspaceKey(ref);
-  const current = getWorkspaceSnapshot(db, ref);
+  const current = normalizeWorkspaceSnapshot(db.workspaces[key]);
 
   db.workspaces[key] = {
     ...current,
     ...snapshotPatch,
   };
 
-  return normalizeWorkspaceSnapshot(db.workspaces[key]);
+}
+
+function scopedEvidence(db, ref, indicatorId) {
+  return Object.values(db.evidences).filter((row) =>
+    !row.deletedAt && row.schoolId === ref.schoolId && row.cycleId === ref.cycleId && row.indicatorId === indicatorId
+  );
+}
+
+function editWorkspaceEvidence(ref, schoolUser, edit) {
+  return updateDb(async (db) => {
+    const cycle = cycleExists(db, ref.cycleId) ? getCycleSnapshot(db, ref.cycleId) : null;
+    const { submission } = normalizeWorkspaceSnapshot(db.workspaces[workspaceKey(ref)]);
+    assertEvidenceEditable({ cycle, submissionStatus: submission.status, schoolUser });
+    if (!DEMO_SCHOOLS.some((school) => school.id === ref.schoolId)) {
+      throw new DocumentError(404, "No se encontró el colegio.");
+    }
+    return edit(db);
+  });
+}
+
+function editEvidence(ref, indicatorId, schoolUser, edit, { removing = false, allowNotApplicable = false } = {}) {
+  return editWorkspaceEvidence(ref, schoolUser, async (db) => {
+    const schema = await loadAreasSchema();
+    if (!removing && !schema.some((area) => area.indicators.some((indicator) =>
+      indicator.id === indicatorId && indicator.hasDocumentFields
+    ))) {
+      throw new DocumentError(404, "El indicador no admite evidencias.");
+    }
+    if (!removing && !allowNotApplicable) assertPdfRequired(db.documentRequirements[`${workspaceKey(ref)}::${indicatorId}`]);
+    const result = await edit(db, scopedEvidence(db, ref, indicatorId));
+    return { ...result, files: scopedEvidence(db, ref, indicatorId).map(serializeEvidence) };
+  });
+}
+
+function migrateLegacyEvidence(db) {
+  for (const [key, workspace] of Object.entries(db.workspaces)) {
+    const [schoolId, cycleId] = key.split("::");
+    for (const [indicatorId, response] of Object.entries(workspace.responses ?? {})) {
+      const files = Array.isArray(response?.files) ? response.files : response?.file ? [response.file] : [];
+      for (const [index, file] of files.entries()) {
+        if (!file?.name) continue;
+        const id = `legacy:${key}:${indicatorId}:${index}`;
+        const date = new Date(file.uploadedAt ?? response.updatedAt ?? Date.now());
+        db.evidences[id] = {
+          id, schoolId, cycleId, indicatorId, name: file.name, sizeBytes: file.size ?? 0,
+          uploadedAt: Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString(),
+          legacyStorageKey: file.downloadUrl ?? file.dataUrl ?? (file.id ? `doc:${file.id}` : ""),
+        };
+      }
+      if (isRecord(response)) {
+        delete response.file;
+        delete response.files;
+      }
+    }
+  }
+}
+
+function withSuccessor(db, row) {
+  return {
+    ...row,
+    successor: Object.values(db.permanentDocuments).some((candidate) => candidate.supersedesId === row.id),
+  };
+}
+
+async function permanentDeletionPlan(db, schoolId, ids) {
+  const schema = await loadAreasSchema();
+  const labels = new Map(schema.flatMap((area) => area.indicators.map((indicator) => [indicator.id, indicator.name])));
+  const uses = Object.values(db.evidences).filter((row) => ids.includes(row.permanentDocumentId)).map((row) => {
+    const cycle = cycleExists(db, row.cycleId) ? getCycleSnapshot(db, row.cycleId) : null;
+    return { ...row, indicatorLabel: labels.get(row.indicatorId) ?? "Indicador del ciclo", cycleName: cycle?.name ?? `Ciclo ${row.cycleId}`,
+      preserved: !cycle || Boolean(cycle.closedAt) || ["CLOSED", "ARCHIVED"].includes(cycle.status) };
+  });
+  return buildPermanentDeletionPlan(schoolId, ids, Object.values(db.permanentDocuments).map((row) => withSuccessor(db, row)), uses);
 }
 
 function getCycleMetaStore(db) {
@@ -103,6 +218,17 @@ function getCycleMetaStore(db) {
   }
 
   return db.meta.cycles;
+}
+
+async function documentCatalog(db, schoolId = "") {
+  const schema = await loadAreasSchema();
+  return buildDocumentCatalog({
+    schools: DEMO_SCHOOLS,
+    cycles: [...new Set([...DEFAULT_CYCLES.map((row) => row.id), ...Object.keys(db.meta.cycles)])].map((id) => getCycleSnapshot(db, id)),
+    indicators: schema.flatMap((area) => area.indicators.map((row) => ({ ...row, areaId: area.id, areaName: area.name }))),
+    evidences: Object.values(db.evidences).filter((row) => !schoolId || row.schoolId === schoolId),
+    permanents: Object.values(db.permanentDocuments).filter((row) => !schoolId || row.schoolId === schoolId).map((row) => withSuccessor(db, row)),
+  });
 }
 
 function getCatalogIndicatorMetaStore(db) {
@@ -237,6 +363,11 @@ export function createJsonStorage() {
     description: dbPath,
     async init() {
       await ensureDbFile();
+      const db = await readDb();
+      const hasLegacyEvidence = Object.values(db.workspaces).some((workspace) =>
+        Object.values(workspace.responses ?? {}).some((response) => response?.file || response?.files?.length)
+      );
+      if (hasLegacyEvidence) await updateDb(migrateLegacyEvidence);
     },
     async checkReadiness() {
       const db = await readDb();
@@ -248,14 +379,236 @@ export function createJsonStorage() {
         updatedAt: db.meta.updatedAt ?? null,
       };
     },
+    async countDocuments() {
+      const db = await readDb();
+      return Object.values(db.evidences).filter((row) =>
+        row.legacyStorageKey == null && !row.permanentDocumentId && (!row.deletedAt || row.restoreUntil)
+      ).length + Object.values(db.permanentDocuments).filter((row) => !row.deletedAt || row.restoreUntil || Object.values(db.evidences).some((evidence) => evidence.permanentDocumentId === row.id)).length;
+    },
     async close() {},
     async getWorkspace(ref) {
       const db = await readDb();
       return getWorkspaceSnapshot(db, ref);
     },
+    async listDocumentCatalog(schoolId) {
+      return documentCatalog(await readDb(), schoolId);
+    },
+    async previewCatalogDeletion(selected) {
+      return buildCatalogDeletionPlan(await documentCatalog(await readDb()), selected);
+    },
+    async deleteCatalogDocuments(selected, token, deletedByName) {
+      return updateDb(async (db) => {
+        const plan = buildCatalogDeletionPlan(await documentCatalog(db), selected);
+        assertCatalogDeletionPlan(plan, token);
+        const fields = trashFields(deletedByName);
+        for (const document of plan.documents) {
+          if (document.kind === "permanent") {
+            for (const use of document.uses) if (!use.closed) delete db.evidences[use.evidenceId];
+            Object.assign(db.permanentDocuments[document.id], fields);
+          } else Object.assign(db.evidences[document.id], fields);
+        }
+        return plan;
+      });
+    },
     async saveResponses(ref, responses) {
       await updateDb((db) => {
-        setWorkspaceSnapshot(db, ref, { responses });
+        const answers = Object.fromEntries(Object.entries(responses).map(([indicatorId, response]) => {
+          const payload = isRecord(response) ? response : {};
+          return [indicatorId, {
+            answers: isRecord(payload.answers) ? payload.answers : {},
+            comments: typeof payload.comments === "string" ? payload.comments : "",
+            documentRef: typeof payload.documentRef === "string" ? payload.documentRef : "",
+            updatedAt: payload.updatedAt ?? new Date().toISOString(),
+          }];
+        }));
+        setWorkspaceSnapshot(db, ref, { responses: answers });
+      });
+    },
+    async setDocumentRequirement(ref, indicatorId, schoolUser, input, updatedByName) {
+      return editEvidence(ref, indicatorId, schoolUser, (db, files) => {
+        const key = `${workspaceKey(ref)}::${indicatorId}`;
+        const current = db.documentRequirements[key];
+        assertRequirementCurrent(current, input.expectedUpdatedAt);
+        if (input.notApplicable && files.length) throw new DocumentError(409, "Este indicador ya tiene PDF. Elimínalos o desvincúlalos antes de marcar No aplica.");
+        const previous = serializeDocumentRequirement(current);
+        const row = { ...ref, indicatorId, notApplicable: input.notApplicable, reason: input.reason, updatedAt: nextRequirementTime(current), updatedByName };
+        db.documentRequirements[key] = row;
+        return { changed: true, previous, documentRequirement: serializeDocumentRequirement(row) };
+      }, { allowNotApplicable: true });
+    },
+    async getEvidence(id) {
+      const db = await readDb();
+      const row = Object.hasOwn(db.evidences, id) ? db.evidences[id] : null;
+      return row && !row.deletedAt ? { ...row, workspace: { schoolId: row.schoolId, cycleId: row.cycleId } } : null;
+    },
+    async findLegacyEvidence(legacyId, ref) {
+      const db = await readDb();
+      const row = scopedEvidence(db, ref, ref.indicatorId).find((evidence) =>
+        getLegacyDocumentId(evidence.legacyStorageKey) === legacyId
+      );
+      return row ? { ...row, workspace: { schoolId: row.schoolId, cycleId: row.cycleId } } : null;
+    },
+    async hasLegacyFileReference(legacyId, ref, excludeId) {
+      const db = await readDb();
+      return Object.values(db.evidences).some((row) => row.id !== excludeId && row.schoolId === ref.schoolId && row.cycleId === ref.cycleId && row.indicatorId === ref.indicatorId && (!row.deletedAt || isRecoverable(row)) && getLegacyDocumentId(row.legacyStorageKey) === legacyId);
+    },
+    async saveEvidence(ref, indicatorId, schoolUser, { id, name, sizeBytes, uploadKey, replaceId, deletedByName }) {
+      return editEvidence(ref, indicatorId, schoolUser, (db, rows) => {
+        const previous = uploadKey && Object.values(db.evidences).find((row) => row.schoolId === ref.schoolId && row.cycleId === ref.cycleId && row.indicatorId === indicatorId && row.uploadKey === uploadKey);
+        if (previous?.deletedAt) throw new DocumentError(409, "Ese archivo está en la papelera. Actualiza la lista o selecciona el PDF de nuevo.");
+        if (previous) return { document: serializeEvidence(previous) };
+        const removed = replaceId ? rows.find((row) => row.id === replaceId) : null;
+        if (replaceId && (!removed || removed.permanentDocumentId)) {
+          throw new DocumentError(409, "El PDF que quieres reemplazar ya no está disponible en este indicador.");
+        }
+        const row = { id, ...ref, indicatorId, name, sizeBytes, uploadKey, uploadedAt: new Date().toISOString() };
+        db.evidences[id] = row;
+        if (removed) Object.assign(removed, trashFields(deletedByName));
+        return { changed: true, document: serializeEvidence(row), removed };
+      });
+    },
+    async linkPermanentEvidence(ref, indicatorId, schoolUser, { id, documentId }) {
+      return editEvidence(ref, indicatorId, schoolUser, (db, rows) => {
+        const previous = rows.find((row) => row.permanentDocumentId === documentId);
+        if (previous) return { document: serializeEvidence(previous) };
+        const document = db.permanentDocuments[documentId];
+        if (!document || document.deletedAt || document.schoolId !== ref.schoolId ||
+            withSuccessor(db, document).successor) {
+          throw new DocumentError(404, "Ese documento permanente no está disponible para vincular. Actualiza la lista y selecciona una versión actual de este colegio.");
+        }
+        const row = {
+          id, ...ref, indicatorId, permanentDocumentId: documentId,
+          name: document.name, sizeBytes: document.sizeBytes, uploadedAt: new Date().toISOString(),
+        };
+        db.evidences[id] = row;
+        return { changed: true, document: serializeEvidence(row) };
+      });
+    },
+    async removeEvidence(ref, indicatorId, schoolUser, id, deletedByName) {
+      return editEvidence(ref, indicatorId, schoolUser, (db, rows) => {
+        const removed = rows.find((row) => row.id === id);
+        if (removed?.permanentDocumentId) delete db.evidences[id];
+        else if (removed) Object.assign(removed, trashFields(deletedByName));
+        return { changed: Boolean(removed), removed };
+      }, { removing: true });
+    },
+    async removeEvidenceBatch(ref, schoolUser, ids, deletedByName) {
+      return editWorkspaceEvidence(ref, schoolUser, (db) => {
+        const removed = ids.map((id) => Object.hasOwn(db.evidences, id) ? db.evidences[id] : null);
+        if (removed.some((row) => !row || row.deletedAt || row.schoolId !== ref.schoolId || row.cycleId !== ref.cycleId)) {
+          throw new DocumentError(409, "La selección cambió o contiene documentos de otro ciclo o colegio. Actualiza la lista e inténtalo nuevamente.");
+        }
+        for (const row of removed) {
+          if (row.permanentDocumentId) delete db.evidences[row.id];
+          else Object.assign(row, trashFields(deletedByName));
+        }
+        const indicators = Object.fromEntries([...new Set(removed.map((row) => row.indicatorId))].map((id) =>
+          [id, scopedEvidence(db, ref, id).map(serializeEvidence)]
+        ));
+        return { changed: true, removed, indicators };
+      });
+    },
+    async listPermanentDocuments(schoolId) {
+      const db = await readDb();
+      return Object.values(db.permanentDocuments)
+        .filter((row) => row.schoolId === schoolId && !row.deletedAt)
+        .sort((left, right) => right.uploadedAt.localeCompare(left.uploadedAt))
+        .map((row) => serializePermanentDocument(withSuccessor(db, row)));
+    },
+    async getPermanentDocument(id) {
+      const db = await readDb();
+      return Object.hasOwn(db.permanentDocuments, id) ? db.permanentDocuments[id] : null;
+    },
+    async hasPermanentEvidence(id) {
+      const db = await readDb();
+      return Object.values(db.evidences).some((row) => row.permanentDocumentId === id);
+    },
+    async previewPermanentDeletion(schoolId, ids) {
+      return permanentDeletionPlan(await readDb(), schoolId, ids);
+    },
+    async deletePermanentDocuments(schoolId, ids, token, deletedByName) {
+      return updateDb(async (db) => {
+        const plan = await permanentDeletionPlan(db, schoolId, ids);
+        assertPermanentDeletionPlan(plan, token);
+        for (const item of plan.documents) {
+          for (const use of item.uses) if (!use.preserved) delete db.evidences[use.evidenceId];
+          Object.assign(db.permanentDocuments[item.id], trashFields(deletedByName));
+        }
+        return plan;
+      });
+    },
+    async getTrashDocument(id, kind) {
+      const db = await readDb();
+      const rows = kind === "permanent" ? db.permanentDocuments : db.evidences;
+      return Object.hasOwn(rows, id) ? rows[id] : null;
+    },
+    async listDocumentTrash(schoolId, includePermanents, schoolUser) {
+      const db = await readDb();
+      const schema = await loadAreasSchema();
+      const indicators = schema.flatMap((area) => area.indicators);
+      const evidence = Object.values(db.evidences).filter((row) => row.schoolId === schoolId && isRecoverable(row)).map((row) => {
+        const indicator = indicators.find((item) => item.id === row.indicatorId);
+        return serializeTrashItem(row, "evidence", {
+          cycle: cycleExists(db, row.cycleId) ? getCycleSnapshot(db, row.cycleId) : null,
+          indicatorName: indicator?.name ?? row.indicatorId, hasDocumentFields: Boolean(indicator?.hasDocumentFields),
+          submissionStatus: normalizeWorkspaceSnapshot(db.workspaces[workspaceKey(row)]).submission.status, schoolUser,
+          documentNotApplicable: db.documentRequirements[`${workspaceKey(row)}::${row.indicatorId}`]?.notApplicable,
+        });
+      });
+      const permanent = includePermanents ? Object.values(db.permanentDocuments).filter((row) => row.schoolId === schoolId && isRecoverable(row)).map((row) => serializeTrashItem(row, "permanent", { isCurrent: !withSuccessor(db, row).successor })) : [];
+      return [...evidence, ...permanent].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt) || a.id.localeCompare(b.id));
+    },
+    async restoreDocument(target, kind, schoolUser, deletedAt, checkFile) {
+      if (kind === "permanent") return updateDb(async (db) => {
+        const row = db.permanentDocuments[target.id];
+        if (!row || row.schoolId !== target.schoolId) throw new DocumentError(404, "Documento no encontrado.");
+        assertRestorable(row, deletedAt);
+        await checkFile(row);
+        Object.assign(row, clearedTrashFields);
+      });
+      return editEvidence({ schoolId: target.schoolId, cycleId: target.cycleId }, target.indicatorId, schoolUser, async (db) => {
+        const row = db.evidences[target.id];
+        if (!row || row.schoolId !== target.schoolId || row.cycleId !== target.cycleId || row.indicatorId !== target.indicatorId) throw new DocumentError(404, "Documento no encontrado.");
+        assertRestorable(row, deletedAt);
+        await checkFile(row);
+        Object.assign(row, clearedTrashFields);
+        return { changed: true };
+      });
+    },
+    async purgeExpiredTrash(cleanup, now = new Date()) {
+      return updateDb(async (db) => {
+        const candidates = [["evidence", db.evidences], ["permanent", db.permanentDocuments]].flatMap(([kind, rows]) => Object.values(rows).filter((row) => row.deletedAt && row.restoreUntil && new Date(row.restoreUntil) <= now).map((row) => ({ row, kind }))).slice(0, 100);
+        const purged = [];
+        for (const { row, kind } of candidates) {
+          const referenced = kind === "permanent" && Object.values(db.evidences).some((use) => use.permanentDocumentId === row.id);
+          await cleanup(row, kind, referenced);
+          row.restoreUntil = null;
+          row.deletedByName = null;
+          purged.push({ id: row.id, kind, schoolId: row.schoolId });
+        }
+        return purged;
+      });
+    },
+    async savePermanentDocument({ id, schoolId, category, name, sizeBytes, uploadKey, supersedesId }) {
+      return updateDb((db) => {
+        if (!DEMO_SCHOOLS.some((school) => school.id === schoolId)) {
+          throw new DocumentError(404, "No se encontró el colegio.");
+        }
+        const previous = uploadKey && Object.values(db.permanentDocuments).find((row) =>
+          row.schoolId === schoolId && row.uploadKey === uploadKey
+        );
+        if (previous?.deletedAt) throw new DocumentError(409, "Ese documento se eliminó. Selecciona el archivo de nuevo para volver a cargarlo.");
+        if (previous) return { document: serializePermanentDocument(withSuccessor(db, previous)) };
+        if (supersedesId) {
+          const superseded = db.permanentDocuments[supersedesId];
+          if (!superseded || superseded.deletedAt || superseded.schoolId !== schoolId || superseded.category !== category ||
+              withSuccessor(db, superseded).successor) {
+            throw new DocumentError(409, "La versión anterior ya no está vigente en esta categoría.");
+          }
+        }
+        const row = { id, schoolId, category, name, sizeBytes, uploadKey, supersedesId, uploadedAt: new Date().toISOString() };
+        db.permanentDocuments[id] = row;
+        return { changed: true, document: serializePermanentDocument(row) };
       });
     },
     async saveReviews(ref, reviews) {

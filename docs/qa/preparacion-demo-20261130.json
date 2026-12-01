@@ -1,0 +1,135 @@
+{
+  "id": "DEMO-LOCAL-20261130",
+  "date": "2026-11-30",
+  "status": "prepared",
+  "url": "http://127.0.0.1:4318/foundation/documents",
+  "isolatedJsonData": "demo-local/datos",
+  "networkBinding": "127.0.0.1",
+  "smtp": "disabled",
+  "automated": {
+    "jsonAndUnit": 71,
+    "prisma": 55,
+    "total": 126,
+    "temporaryPostgresStopped": true
+  },
+  "apiRehearsal": {
+    "date": "2026-11-30T13:32:11.596Z",
+    "environment": "Demostración local separada, PDF ficticios",
+    "status": "passed",
+    "checks": [
+      "Sesión real de Plataforma habilitada para gestionar documentos",
+      "Varios PDF del ciclo y permanente conviven en un indicador",
+      "Descarga individual y conjunta conservan nombres y bytes originales",
+      "Eliminación múltiple y recuperación desde Papelera conservan los PDF",
+      "Eliminar un permanente mantiene su evidencia cerrada; recuperar biblioteca y volver a vincular funciona",
+      "Separación por colegio, vistas de solo lectura y ciclo cerrado protegidos"
+    ],
+    "documentCount": 6,
+    "seedStatePreserved": true,
+    "humanAcceptance": "Pendiente de participantes; este ensayo técnico no constituye aprobación de la Fundación",
+    "productionDeployment": "No ejecutado"
+  },
+  "browserRehearsal": {
+    "date": "2026-11-30",
+    "environment": "Copia local separada en 127.0.0.1:4318, con PDF ficticios",
+    "checks": [
+      {
+        "task": "Descarga individual desde la fila",
+        "passed": true
+      },
+      {
+        "task": "Descarga de dos seleccionados desde la barra",
+        "passed": true
+      },
+      {
+        "task": "Eliminar dos PDF ficticios desde la confirmación",
+        "passed": true
+      },
+      {
+        "task": "Restaurar dos PDF desde Papelera",
+        "passed": true
+      },
+      {
+        "task": "Carga de un PDF desde la ventana, asociado al indicador, conservando nombre",
+        "passed": true
+      },
+      {
+        "task": "Confirmación de permanente informa usos abiertos y evidencia cerrada que se conserva",
+        "passed": true
+      },
+      {
+        "downloadLinks": 2,
+        "passed": true,
+        "task": "Consultar un ciclo cerrado desde el selector",
+        "writableUpload": false
+      },
+      {
+        "buttonHeights": [
+          44,
+          44,
+          44,
+          44,
+          44,
+          44
+        ],
+        "menuIcons": 6,
+        "passed": true,
+        "selectedArea": "Formación y Convivencia",
+        "task": "Iconos y nombres largos de áreas en la vista Colegio a 320 px"
+      },
+      {
+        "passed": true,
+        "pdfLinks": 5,
+        "task": "Demostración de escritorio lista con el perfil real y los documentos de ejemplo",
+        "width": 1280
+      }
+    ],
+    "viewportReset": true,
+    "profilePreviewEnded": true,
+    "humanAcceptance": "Pendiente: recorrido técnico, no sesión de participantes ni aprobación institucional"
+  },
+  "downloadZipComparedWithOriginals": true,
+  "launcher": {
+    "windowsWrapperPassed": true,
+    "coldStartPassed": true,
+    "restartPassed": true,
+    "notesPreserved": true,
+    "existingStatePreserved": true,
+    "sameServerReused": true
+  },
+  "pdf": {
+    "sampleFiles": 7,
+    "samplePagesEach": 1,
+    "guidePages": 3,
+    "renderedAndVisuallyReviewed": true,
+    "guideSha256": "25cfcff60bf9b7d420dc1df8c845ac73fbf2b2d47da9df2063f81f32505d9bc8"
+  },
+  "package": {
+    "file": "demo-local/Material de apoyo FNI.zip",
+    "entries": 10,
+    "roundTripVerified": true,
+    "noCredentialsOrSessions": true
+  },
+  "sourceSha256": {
+    "server/api-server.mjs": "d7bca362c6398870354f1793cb02073eb750b6fa8d4e65ff9580f2f36679c69a",
+    "Abrir FNI demo.cmd": "96d0bb941b1f48438f06bb299d532167165a2793600b343e37ef2a1770eb2ad3",
+    "scripts/demo/abrir-demo.mjs": "3dfe342aaf9dd3670de16b8f52f34a1f53091a1e8ef51c25682a35fc627efd05",
+    "scripts/demo/cliente-demo.mjs": "e02e98d1c9eae6de4f04a3e123f4fce0699996bc0e4e2cea43264c589d0176c0",
+    "scripts/demo/crear-material.py": "70baeaf186157d8a52250ce4a72d5ad5dcb5d48c445e0b1ae230816564f8aa85",
+    "scripts/demo/ensayar-demo.mjs": "1f20c2c3474b87bf9836d0ae3a9f7a3b900b7c8295a3c9d261f931195686855f",
+    "scripts/demo/preparar-datos.mjs": "448b3a2227d41519864cc1c85e2aad0f2510e6b590d80814fe6161d952d2255b"
+  },
+  "publication": {
+    "approval": "pending",
+    "hostinger": "not executed",
+    "realServerPreflight": "pending",
+    "productionBackupRestoreRehearsal": "pending"
+  },
+  "humanUsabilitySessions": "pending",
+  "finalReady": {
+    "ok": true,
+    "documentCount": 7,
+    "url": "http://127.0.0.1:4318/foundation/documents",
+    "auxiliaryUpload": "Un PDF ficticio de QA permanece recuperable en Papelera; el acta para la presentación no se precargó"
+  }
+}

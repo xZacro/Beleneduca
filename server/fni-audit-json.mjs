@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { replaceFile } from "./fni-atomic-file.mjs";
 import path from "node:path";
 
 import { resolveApiDataDir } from "./fni-data-dir.mjs";
 
 const dataDir = resolveApiDataDir();
 const auditPath = path.join(dataDir, "audit.json");
-const MAX_STORED_EVENTS = 500;
 
 let writeQueue = Promise.resolve();
 
@@ -39,7 +39,8 @@ function normalizeEvent(value) {
 async function ensureAuditFile() {
   try {
     await access(auditPath);
-  } catch {
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
     await mkdir(dataDir, { recursive: true });
     await writeFile(auditPath, `${JSON.stringify(defaultAuditDb(), null, 2)}\n`, "utf8");
   }
@@ -48,26 +49,24 @@ async function ensureAuditFile() {
 async function readAuditDb() {
   await ensureAuditFile();
 
-  try {
     const raw = await readFile(auditPath, "utf8");
     const parsed = JSON.parse(raw);
+    if (!isRecord(parsed) || !Array.isArray(parsed.events)) throw new Error("El archivo de auditoría no tiene una estructura válida.");
     const events = Array.isArray(parsed.events)
       ? parsed.events.map(normalizeEvent).filter(Boolean)
       : [];
 
     return { events };
-  } catch {
-    return defaultAuditDb();
-  }
 }
 
 function updateAuditDb(mutator) {
   const nextWrite = writeQueue.then(async () => {
     const db = await readAuditDb();
     const result = await mutator(db);
-    db.events = db.events.slice(0, MAX_STORED_EVENTS);
     await mkdir(dataDir, { recursive: true });
-    await writeFile(auditPath, `${JSON.stringify(db, null, 2)}\n`, "utf8");
+    const temporary = auditPath + ".next";
+    await writeFile(temporary, `${JSON.stringify(db, null, 2)}\n`, { mode: 0o600 });
+    await replaceFile(temporary, auditPath);
     return result;
   });
 
@@ -100,8 +99,8 @@ export async function initJsonAuditStore() {
   await ensureAuditFile();
 }
 
-export async function recordJsonAuditEvent(type, actor, meta = null) {
-  const event = buildAuditEvent(type, actor, meta);
+export async function recordJsonAuditEvent(type, actor, meta = null, identity = null) {
+  const event = { ...buildAuditEvent(type, actor, meta), ...identity };
 
   await updateAuditDb((db) => {
     db.events.unshift(event);
@@ -110,11 +109,11 @@ export async function recordJsonAuditEvent(type, actor, meta = null) {
   return event;
 }
 
-export async function listJsonAuditEvents() {
+export async function listJsonAuditEvents(limit = 200) {
   const db = await readAuditDb();
   return db.events
     .map(normalizeEvent)
     .filter(Boolean)
     .sort((left, right) => new Date(right.at).getTime() - new Date(left.at).getTime())
-    .slice(0, 200);
+    .slice(0, limit ?? undefined);
 }

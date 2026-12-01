@@ -1,0 +1,997 @@
+{
+  "id": "UX-FLUJOS-20261201",
+  "date": "2026-12-01",
+  "environment": {
+    "url": "http://127.0.0.1:4318",
+    "storage": "JSON",
+    "published": false,
+    "dataPreserved": {
+      "filesCompared": 19,
+      "exclusions": [
+        "db.meta.updatedAt",
+        "audit.json",
+        "sessions.json",
+        "audit-proof"
+      ]
+    }
+  },
+  "requestedChecks": {
+    "consistencyOfFlows": {
+      "findingsFixed": [
+        "Accesos: tarjetas compartidas y lista de sesiones adaptable",
+        "Nombres accesibles de 11 filtros",
+        "Segundo borde de foco alrededor de la página",
+        "Mensaje de Seguridad que contradecía la edición de documentos de demo"
+      ],
+      "labelChanges": [
+        {
+          "filename": "src\\pages\\foundation\\catalog\\IndicatorDetail.tsx",
+          "labels": [
+            "Estado"
+          ]
+        },
+        {
+          "filename": "src\\pages\\foundation\\Documents.tsx",
+          "labels": [
+            "Versiones permanentes",
+            "Categoría permanente",
+            "Tipo de documento",
+            "Ciclo de uso",
+            "Colegio"
+          ]
+        },
+        {
+          "filename": "src\\shared\\fni\\CycleDocumentsView.tsx",
+          "labels": [
+            "Tipo de documento",
+            "Área"
+          ]
+        },
+        {
+          "filename": "src\\shared\\fni\\DocumentTrash.tsx",
+          "labels": [
+            "Tipo de documento"
+          ]
+        },
+        {
+          "filename": "src\\shared\\fni\\PermanentDocuments.tsx",
+          "labels": [
+            "Versiones",
+            "Categoría"
+          ]
+        }
+      ],
+      "browser": {
+        "reviewDate": "2026-12-01",
+        "target": "http://127.0.0.1:4318",
+        "profiles": [
+          "PLATFORM_ADMIN",
+          "COLEGIO_PREVIEW",
+          "FUNDACION_PREVIEW",
+          "ADMIN_PREVIEW_EDIT"
+        ],
+        "observations": [
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Inicio de plataforma",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Administración de plataforma"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Perfil que quieres revisar"
+            ],
+            "url": "/platform",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Accesos",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": "solid",
+            "heading": [
+              "Accesos"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Estado"
+            ],
+            "url": "/admin/sessions",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Panel administrativo",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Panel administrativo"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Ciclo"
+            ],
+            "url": "/admin",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Usuarios",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Usuarios"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Perfil",
+              "Estado",
+              "Usuarios por página"
+            ],
+            "url": "/admin/users",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Crear usuario: ventana, ayuda compartida y cancelación",
+            "passwordHelpVisible": true
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Editar usuario: cancelación",
+            "passed": true
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Seguridad de mi cuenta",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Seguridad y privacidad"
+            ],
+            "pagePanels": 1,
+            "selectNames": [],
+            "url": "/account/security",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Privacidad y datos",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Seguridad y privacidad"
+            ],
+            "pagePanels": 1,
+            "selectNames": [],
+            "url": "/account/security?seccion=privacidad",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Panel del ciclo",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Panel del ciclo"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Ciclo"
+            ],
+            "url": "/foundation/dashboard",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Colegios",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Colegios"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "",
+              "Estado",
+              "Completitud",
+              "Orden"
+            ],
+            "url": "/foundation/schools",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Documentos central",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Documentos"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Colegio",
+              "Ciclo de uso",
+              "Tipo de documento",
+              "Categoría permanente",
+              "Versiones permanentes"
+            ],
+            "url": "/foundation/documents",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Central → Papelera de CACE",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": "solid",
+            "heading": [
+              "Papelera"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Colegio",
+              "Tipo de documento"
+            ],
+            "url": "/foundation/schools/sch_1/documents?vista=papelera",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Papelera → Permanentes",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Documentos permanentes"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Colegio",
+              "Categoría",
+              "Versiones"
+            ],
+            "url": "/foundation/schools/sch_1/documents?vista=permanentes",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Cambio de colegio conserva Permanentes",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": "solid",
+            "heading": [
+              "Documentos permanentes"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Colegio",
+              "Categoría",
+              "Versiones"
+            ],
+            "url": "/foundation/schools/sch_3/documents?vista=permanentes",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Permanentes → Por ciclo",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Documentos del colegio"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Ciclo",
+              "Colegio",
+              "Área",
+              "Tipo de documento"
+            ],
+            "url": "/foundation/schools/sch_1/documents",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Por ciclo: abrir/cancelar carga múltiple",
+            "passed": true
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Formulario",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Formulario - CACE - Colegio Arzobispo Crescente Errazuriz"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              ""
+            ],
+            "url": "/foundation/schools/sch_1/form?cycleId=2026",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Revisión",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Revisión - CACE - Colegio Arzobispo Crescente Errazuriz"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "",
+              "Área",
+              "Estado de revisión",
+              "Completitud"
+            ],
+            "url": "/foundation/schools/sch_1/review?cycleId=2026",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Catálogo: áreas",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Catálogo FNI"
+            ],
+            "pagePanels": 1,
+            "selectNames": [],
+            "url": "/foundation/catalog",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Catálogo: indicadores",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Catálogo FNI"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Área",
+              "Estado"
+            ],
+            "url": "/foundation/catalog?vista=indicadores",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Catálogo: detalle del indicador",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": "solid",
+            "heading": [
+              "ASIS-001"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Estado"
+            ],
+            "url": "/foundation/catalog/indicators/asistencia-001",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Detalle → catálogo conserva pestaña Indicadores",
+            "url": "http://127.0.0.1:4318/foundation/catalog?vista=indicadores",
+            "passed": true
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Actividad y seguridad",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Actividad y seguridad"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Colegio",
+              "Ciclo"
+            ],
+            "url": "/admin/audit",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Actividad: Historial de documentos",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Actividad y seguridad"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Colegio",
+              "Ciclo",
+              "Acción"
+            ],
+            "url": "/admin/audit?view=documents",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Actividad: Señales para revisar",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Actividad y seguridad"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Colegio",
+              "Ciclo"
+            ],
+            "url": "/admin/audit?view=alerts",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Actividad: Auditoría general",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Actividad y seguridad"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Colegio",
+              "Ciclo",
+              "Acción"
+            ],
+            "url": "/admin/audit?view=all",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "COLEGIO_PREVIEW",
+            "label": "Mi colegio",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Mi colegio"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Ciclo"
+            ],
+            "url": "/school/dashboard?schoolId=sch_1",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "COLEGIO_PREVIEW",
+            "label": "Evaluación FNI",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Evaluación FNI - CACE - Colegio Arzobispo Crescente Errazuriz"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Ciclo"
+            ],
+            "url": "/school/evaluation",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "COLEGIO_PREVIEW",
+            "label": "Documentos por ciclo",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Documentos"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Ciclo",
+              "Área",
+              "Tipo de documento"
+            ],
+            "url": "/school/documents",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "COLEGIO_PREVIEW",
+            "label": "Documentos permanentes",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Documentos permanentes"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Categoría",
+              "Versiones"
+            ],
+            "url": "/school/documents?vista=permanentes",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "COLEGIO_PREVIEW",
+            "label": "Papelera",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Papelera"
+            ],
+            "pagePanels": 1,
+            "selectNames": [],
+            "url": "/school/documents?vista=papelera",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "COLEGIO_PREVIEW",
+            "label": "Navegación limitada al colegio, sin selector de otro colegio",
+            "passed": true
+          },
+          {
+            "profile": "COLEGIO_PREVIEW",
+            "label": "Seguridad desde Colegio",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Seguridad y privacidad"
+            ],
+            "pagePanels": 1,
+            "selectNames": [],
+            "url": "/account/security",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "FUNDACION_PREVIEW",
+            "label": "Panel del ciclo",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Panel de Fundación"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Ciclo"
+            ],
+            "url": "/foundation/dashboard",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "FUNDACION_PREVIEW",
+            "label": "Colegios",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Colegios"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "",
+              "Estado",
+              "Completitud",
+              "Orden"
+            ],
+            "url": "/foundation/schools",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "FUNDACION_PREVIEW",
+            "label": "Documentos central",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Documentos"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Colegio",
+              "Ciclo de uso",
+              "Tipo de documento",
+              "Categoría permanente",
+              "Versiones permanentes"
+            ],
+            "url": "/foundation/documents",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "FUNDACION_PREVIEW",
+            "label": "Revisión de colegio",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Revisión - CACE - Colegio Arzobispo Crescente Errazuriz"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "",
+              "Área",
+              "Estado de revisión",
+              "Completitud"
+            ],
+            "url": "/foundation/schools/sch_1/review?cycleId=2026",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "FUNDACION_PREVIEW",
+            "label": "Permanentes de colegio",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Documentos permanentes"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Colegio",
+              "Categoría",
+              "Versiones"
+            ],
+            "url": "/foundation/schools/sch_1/documents?vista=permanentes",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "FUNDACION_PREVIEW",
+            "label": "Papelera de colegio",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Papelera"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Colegio",
+              "Tipo de documento"
+            ],
+            "url": "/foundation/schools/sch_1/documents?vista=papelera",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "FUNDACION_PREVIEW",
+            "label": "Catálogo",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Catálogo FNI"
+            ],
+            "pagePanels": 1,
+            "selectNames": [],
+            "url": "/foundation/catalog",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "FUNDACION_PREVIEW",
+            "label": "Privacidad y datos",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Seguridad y privacidad"
+            ],
+            "pagePanels": 1,
+            "selectNames": [],
+            "url": "/account/security?seccion=privacidad",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "ADMIN_PREVIEW_EDIT",
+            "label": "Panel administrativo",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Panel administrativo"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Ciclo"
+            ],
+            "url": "/admin",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "ADMIN_PREVIEW_EDIT",
+            "label": "Usuarios",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Usuarios"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Estado",
+              "Usuarios por página"
+            ],
+            "url": "/admin/users",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "ADMIN_PREVIEW_EDIT",
+            "label": "Accesos",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Accesos"
+            ],
+            "pagePanels": 1,
+            "selectNames": [
+              "Estado"
+            ],
+            "url": "/admin/sessions",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "ADMIN_PREVIEW_EDIT",
+            "label": "Seguridad en demo editable",
+            "dialogCount": 0,
+            "errorPage": false,
+            "focusOutline": null,
+            "heading": [
+              "Seguridad y privacidad"
+            ],
+            "pagePanels": 1,
+            "selectNames": [],
+            "url": "/account/security",
+            "viewport": 1265,
+            "width": 1265
+          },
+          {
+            "profile": "ADMIN_PREVIEW_EDIT",
+            "label": "Seguridad: edición de documentos no habilita cambio de contraseña desde otro perfil",
+            "passed": true
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Menú móvil: abrir y cerrar",
+            "passed": true
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Foco de navegación sin segundo borde de página",
+            "isContent": true,
+            "outline": "rgba(0, 0, 0, 0) solid 2px",
+            "outlineColor": "rgba(0, 0, 0, 0)"
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Foco visible en controles de teclado",
+            "focusVisible": true,
+            "outline": "rgb(51, 65, 85) solid 2px",
+            "tag": "BUTTON"
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Seguridad a 320 px (versión final)",
+            "dialogCount": 0,
+            "errorPage": false,
+            "heading": [
+              "Seguridad y privacidad"
+            ],
+            "pagePanels": 1,
+            "url": "/account/security",
+            "viewport": 305,
+            "width": 305
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Accesos a 320 px (versión final)",
+            "dialogCount": 0,
+            "errorPage": false,
+            "heading": [
+              "Accesos"
+            ],
+            "pagePanels": 1,
+            "url": "/admin/sessions",
+            "viewport": 305,
+            "width": 305
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Usuarios a 320 px (versión final)",
+            "dialogCount": 0,
+            "errorPage": false,
+            "heading": [
+              "Usuarios"
+            ],
+            "pagePanels": 1,
+            "url": "/admin/users",
+            "viewport": 305,
+            "width": 305
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Documentos central a 320 px (versión final)",
+            "dialogCount": 0,
+            "errorPage": false,
+            "heading": [
+              "Documentos"
+            ],
+            "pagePanels": 1,
+            "url": "/foundation/documents",
+            "viewport": 305,
+            "width": 305
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Permanentes a 320 px (versión final)",
+            "dialogCount": 0,
+            "errorPage": false,
+            "heading": [
+              "Documentos permanentes"
+            ],
+            "pagePanels": 1,
+            "url": "/foundation/schools/sch_1/documents?vista=permanentes",
+            "viewport": 305,
+            "width": 305
+          },
+          {
+            "profile": "PLATFORM_ADMIN",
+            "label": "Papelera a 320 px (versión final)",
+            "dialogCount": 0,
+            "errorPage": false,
+            "heading": [
+              "Papelera"
+            ],
+            "pagePanels": 1,
+            "url": "/foundation/schools/sch_1/documents?vista=papelera",
+            "viewport": 305,
+            "width": 305
+          }
+        ],
+        "consoleErrors": [],
+        "limits": [
+          "Vistas previas de perfiles desde la cuenta de plataforma; no sustituye pruebas de autorización con cuentas reales.",
+          "Recorridos representativos, no todas las combinaciones de datos o dispositivos.",
+          "Sin modificar contraseñas, cuentas, formularios ni documentos desde el navegador."
+        ],
+        "finalVisualCheck": {
+          "rebuilt": true,
+          "accesses": {
+            "heading": "Accesos",
+            "legacyTable": false,
+            "metrics": 4,
+            "viewport": 1265,
+            "width": 1265
+          },
+          "passwordBorder": "rgb(100, 116, 139)",
+          "passwordHelpShared": true,
+          "end": {
+            "url": "http://127.0.0.1:4318/account/security",
+            "dialogs": 0,
+            "heading": "Seguridad y privacidad",
+            "previewBanner": false
+          }
+        }
+      },
+      "screenshots": [
+        {
+          "filename": "fni-accesos-consistentes.jpg",
+          "sha256": "df8a25e93f7deb9e3367b9f1cdc6749f5f664c7b3ed3ed7caed16e1df212265c",
+          "bytes": 60257
+        },
+        {
+          "filename": "fni-seguridad-politica.jpg",
+          "sha256": "38e453f38251485655bfb9b848c4aeccae0b93475b0dc71ad5f3301ae8e0dc7c",
+          "bytes": 74549
+        },
+        {
+          "filename": "fni-papelera-movil-revision.jpg",
+          "sha256": "f936f27932a36ab0bc339459c070443f7eb306bc4a6c1f06a61dd42a1705e8ae",
+          "bytes": 31252
+        }
+      ]
+    },
+    "passwordPolicy": {
+      "recommendation": {
+        "minimum": 15,
+        "maximum": 128,
+        "allowed": "Unicode, espacios, números y símbolos",
+        "compositionRequired": false,
+        "uniquePassphraseRecommended": true,
+        "periodicForcedChange": false
+      },
+      "validationChanged": false,
+      "existingCredentialsChanged": false,
+      "sharedHelpUpdated": true,
+      "sources": [
+        "https://pages.nist.gov/800-63-4/sp800-63b/authenticators/",
+        "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html"
+      ],
+      "pending": [
+        "Lista de claves comunes/comprometidas más amplia",
+        "Protección de intentos repetidos y recuperación",
+        "Evaluación de MFA para perfiles privilegiados",
+        "Acuerdo institucional para transición de claves antiguas"
+      ]
+    }
+  },
+  "verification": {
+    "jsonUnitTests": {
+      "passed": 98,
+      "failed": 0
+    },
+    "lint": "passed",
+    "typescript": "passed",
+    "viteBuild": "passed",
+    "whitespaceDiff": "passed",
+    "prisma": "not-rerun; no API/authorization/storage/password-validation changes in this task",
+    "indexSha256": "92abae20772c8a44304ccea608bf6e5ffeeb531a8e4d162f65cf117b1ac1172f"
+  },
+  "limitations": [
+    "Recorridos representativos, no todas las combinaciones de datos/red/dispositivos",
+    "Vistas de perfiles desde Plataforma; no inicio de sesión de cada cuenta institucional",
+    "No equivale a evaluación integral de accesibilidad o auditoría de seguridad",
+    "Validación con personas y publicación pendientes",
+    "No acredita certificación ISO ni conformidad completa NIST/WCAG/ASVS"
+  ]
+}

@@ -14,6 +14,8 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
+      // Las pestanas abiertas aun pueden necesitar recursos de la compilacion anterior.
+      emptyOutDir: false,
       rollupOptions: {
         output: {
           manualChunks(id) {

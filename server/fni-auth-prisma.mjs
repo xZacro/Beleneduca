@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { hashPassword, hashSessionToken, verifyPassword } from "./fni-passwords.mjs";
+import { assertNewPassword } from "./fni-password-policy.mjs";
 import { createPrismaClient } from "./prisma-client.mjs";
 
 // Proveedor de auth en Prisma: replica el mismo contrato, pero sobre PostgreSQL.
@@ -286,14 +287,10 @@ export function createPrismaAuthProvider() {
       // Cambiar la contrasena invalida sesiones activas del mismo usuario para seguridad.
       const prisma = getClient();
       const normalizedCurrentPassword = String(currentPassword ?? "");
-      const normalizedNewPassword = String(newPassword ?? "");
+      const normalizedNewPassword = assertNewPassword(newPassword);
 
       if (!normalizedCurrentPassword.trim()) {
         throw new Error("La contrasena actual es obligatoria.");
-      }
-
-      if (normalizedNewPassword.trim().length < 4) {
-        throw new Error("La nueva contrasena debe tener al menos 4 caracteres.");
       }
 
       if (normalizedCurrentPassword === normalizedNewPassword) {

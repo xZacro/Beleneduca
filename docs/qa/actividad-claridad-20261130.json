@@ -1,0 +1,63 @@
+{
+  "id": "UX-ACTIVIDAD-CLARIDAD-20261130",
+  "date": "2026-11-30",
+  "localOnly": true,
+  "checks": [
+    {
+      "check": "Actividad por colegio",
+      "result": "13 colegios, sin estado del formulario ni enlaces a revisión; Ver actividad filtra Casa Central dentro del módulo y enfoca Cambios guardados."
+    },
+    {
+      "check": "Auditoría legible",
+      "result": "Emanuel consultó actividad de Casa Central; detalle con vista, período, filtro de acción, búsqueda aplicada y página. Identificador solo al abrir Datos técnicos con Enter."
+    },
+    {
+      "check": "Permisos y archivos no disponibles",
+      "result": "Contadores independientes y explicaciones distintas; valores alineados en escritorio. Acción Archivo no disponible seleccionable."
+    },
+    {
+      "check": "1024 y 320 px",
+      "result": "Historial sin desborde horizontal; filtros de 44 px en móvil y tarjetas apiladas."
+    },
+    {
+      "check": "Administrador",
+      "result": "Vista de consulta con 3 pestañas, sin Auditoría general ni enlace a formulario; sin desborde a 320 px. Regreso al perfil real de Plataforma."
+    },
+    {
+      "check": "Criterios de señales",
+      "result": "Se explica que archivos no disponibles no activan bloqueos por permisos. En la demo principal no se fabricaron incidentes; consulta exacta de origen comprobada en API aislada."
+    },
+    {
+      "check": "Señales con datos ficticios aislados",
+      "result": "2 señales: descargas de 20 documentos y 5 bloqueos de una cuenta. Ver registros devuelve exactamente 20 descargas o 5 bloqueos; excluye consulta de PDF, operaciones guardadas y 4 archivos no disponibles, incluidos 2 eventos del formato anterior. Volver a señales funciona."
+    },
+    {
+      "check": "Actividad positiva aislada",
+      "result": "Una carga, respuestas guardadas y envío se muestran como 3 acciones de Paola/CACE; sin avance ni revisión del formulario."
+    },
+    {
+      "check": "Alineación corregida",
+      "result": "A 1024 px, los tres valores de la primera fila comparten la misma coordenada vertical y los dos de la segunda también, incluso con títulos de dos líneas."
+    }
+  ],
+  "finalState": {
+    "dialogs": 0,
+    "documentWidth": 1265,
+    "preview": false,
+    "reviewLinks": 0,
+    "school": "",
+    "schools": 13,
+    "search": "",
+    "selectedView": "Actividad de colegios",
+    "width": 1280
+  },
+  "screenshots": [
+    "C:/Users/tokyotech/.codex/visualizations/2026/11/08/01a1bbb1-f415-7522-b3f9-c50c408469d3/fni-actividad-sin-formulario.jpg",
+    "C:/Users/tokyotech/.codex/visualizations/2026/11/08/01a1bbb1-f415-7522-b3f9-c50c408469d3/fni-permisos-y-archivos-no-disponibles.jpg"
+  ],
+  "limits": [
+    "La prueba positiva de señales usa 33 eventos ficticios en un proceso aislado; no representan incidentes reales ni se incorporaron a la demostración principal.",
+    "Administrador inspeccionado en vista de consulta; permisos comprobados además con pruebas API JSON y PostgreSQL.",
+    "Validación de tareas con participantes, accesibilidad completa, conservación y publicación pendientes."
+  ]
+}
