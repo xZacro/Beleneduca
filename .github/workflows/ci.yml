@@ -112,3 +112,8 @@ jobs:
             import { getNewPasswordError, PASSWORD_MIN_LENGTH } from "./src/shared/security/passwordPolicy.mjs";
             if (PASSWORD_MIN_LENGTH !== 12 || getNewPasswordError("nube faroles") !== null || !getNewPasswordError("b9X2k7m4P6r")) process.exit(1);
           '
+          docker run --rm --network host -e DATABASE_URL -e FNI_API_STORAGE=prisma \
+            --entrypoint node \
+            --volume "$PWD/server/recuperar-acceso.mjs:/app/server/recuperar-acceso.mjs:ro" \
+            --volume "$PWD/src/shared/security/passwordPolicy.mjs:/app/src/shared/security/passwordPolicy.mjs:ro" \
+            fni-production-check server/recuperar-acceso.mjs --check ebravo@outlook.cl

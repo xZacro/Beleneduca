@@ -170,8 +170,6 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberSession, setRememberSession] = useState(true);
-  const [emailLocked, setEmailLocked] = useState(true);
-  const [passwordLocked, setPasswordLocked] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpMessage, setHelpMessage] = useState("");
@@ -221,7 +219,7 @@ export default function Login() {
 
     try {
       await requestPasswordRecovery(email, helpMessage);
-      setHelpStatus("Tu solicitud quedó registrada y será revisada por administración.");
+      setHelpStatus("Tu solicitud quedó registrada. Administración debe revisarla para restablecer tu acceso.");
       setHelpStatusTone("success");
       setHelpMessage("");
     } catch (sendError) {
@@ -296,7 +294,7 @@ export default function Login() {
                 </p>
               </div>
 
-              <form className="mt-8 grid gap-4" onSubmit={(event) => void onSubmit(event)} autoComplete="off">
+              <form className="mt-8 grid gap-4" onSubmit={(event) => void onSubmit(event)} autoComplete="on">
                 <div className="space-y-2">
                   <label htmlFor="login-email" className="text-sm font-semibold text-slate-700">Correo institucional</label>
                   <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 transition focus-within:border-blue-200 focus-within:ring-4 focus-within:ring-blue-100">
@@ -304,20 +302,14 @@ export default function Login() {
                       <IconEnvelope />
                     </span>
                     <input
-                      name="login-email"
+                      name="username"
                       id="login-email"
-                      autoComplete="off"
+                      autoComplete="username"
                       inputMode="email"
                       spellCheck={false}
-                      readOnly={emailLocked}
-                      data-lpignore="true"
-                      data-1p-ignore="true"
-                      data-form-type="other"
                       className="w-full bg-transparent outline-none placeholder:text-slate-400"
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
-                      onFocus={() => setEmailLocked(false)}
-                      onMouseDown={() => setEmailLocked(false)}
                       placeholder="usuario@beleneduca.cl"
                     />
                   </div>
@@ -331,19 +323,13 @@ export default function Login() {
                     </span>
                     <input
                       type={showPassword ? "text" : "password"}
-                      name="login-password"
+                      name="password"
                       id="login-password"
-                      autoComplete="new-password"
+                      autoComplete="current-password"
                       spellCheck={false}
-                      readOnly={passwordLocked}
-                      data-lpignore="true"
-                      data-1p-ignore="true"
-                      data-form-type="other"
                       className="w-full bg-transparent outline-none placeholder:text-slate-400"
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
-                      onFocus={() => setPasswordLocked(false)}
-                      onMouseDown={() => setPasswordLocked(false)}
                       placeholder="••••••••"
                     />
                     <button
@@ -401,11 +387,11 @@ export default function Login() {
                       Soporte de acceso
                     </div>
                     <h2 id="login-recovery-title" className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
-                      Solicitar recuperación de contraseña
+                      Solicitar ayuda para entrar
                     </h2>
                     <p id="login-recovery-description" className="mt-3 text-sm leading-6 text-slate-600">
-                      La recuperación la gestiona el equipo de administración. Cuéntanos brevemente qué pasó y
-                      dejaremos tu solicitud registrada.
+                      Esta solicitud queda registrada para que administración revise tu acceso.
+                      El restablecimiento es manual; este formulario no envía un enlace para cambiar la contraseña.
                     </p>
 
                     <div className="mt-5 space-y-4">

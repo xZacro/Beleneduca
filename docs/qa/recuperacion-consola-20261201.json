@@ -1,0 +1,39 @@
+{
+  "task": "UX-RECUPERACION-20261201",
+  "date": "2026-12-01",
+  "finding": "El administrador está bloqueado y no existe remitente de correo; la solicitud manual no le devuelve el acceso.",
+  "scope": "Restablecimiento exclusivo de consola autorizada, autocompletado de Login y descripción fiel de ayuda manual.",
+  "automated": {
+    "jsonAndUnit": { "passed": 108, "failed": 0, "skipped": 0 },
+    "postgresql": { "passed": 64, "failed": 0, "skipped": 0, "temporaryServiceStopped": true },
+    "lint": "passed",
+    "typescriptAndBuild": "passed",
+    "cases": [
+      "Cuenta existente activa; ausente o inactiva no se crea ni reactiva",
+      "Clave de exactamente 12 caracteres Unicode con espacios preservados",
+      "Rechazo de claves cortas, previsibles, demasiado largas o iguales a la anterior",
+      "Nombre, roles, colegio y estado conservados",
+      "Solo sesiones de la cuenta recuperada revocadas",
+      "Fallo deliberado de auditoría revierte clave y revocaciones",
+      "Confirmación distinta o fallo de consola no produce falso éxito",
+      "Clave exclusivamente por stdin, ausente de argumentos y salida"
+    ]
+  },
+  "browser": {
+    "origin": "http://127.0.0.1:4318",
+    "usernameAutocomplete": "username",
+    "passwordAutocomplete": "current-password",
+    "readOnlyInputs": false,
+    "passwordManagerExclusions": false,
+    "helpDialog": "Solicitar ayuda para entrar; aclara que no envía enlace y requiere gestión manual",
+    "helpSubmitted": false,
+    "newPasswordEntered": false,
+    "existingDemoLogin": "passed",
+    "observedConsoleErrors": 0,
+    "screenshot": "fni-ayuda-acceso-manual.jpg"
+  },
+  "data": { "comparedFiles": 19, "preserved": true, "exclusions": ["db.meta.updatedAt", "audit.json", "sessions.json", "audit-proof"] },
+  "production": { "passwordChanged": false, "serverCommandExecuted": false, "publicationVerified": false },
+  "pending": ["Ejecución por Emanuel en la consola de Hostinger e ingreso", "Publicar la interfaz actualizada", "Remitente y recuperación automática con enlaces protegidos"],
+  "limits": "No acredita certificación ISO, conformidad legal ni auditoría integral. Los atributos de autocompletado no garantizan todos los gestores."
+}
