@@ -1,4 +1,5 @@
 import KpiCard from "../../shared/ui/MetricCard";
+import { DocumentContextLink } from "../../shared/fni/DocumentNavigation";
 import ConfirmActionDialog from "../../shared/ui/ConfirmActionDialog";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -688,7 +689,7 @@ export function ManagementDashboard({ mode }: { mode: ManagementDashboardMode })
                           </div>
                         </div>
                         <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 sm:flex">
-                          <Link to={schoolDocumentsLink(cycle.id, school.id)} className="fni-toolbar-button min-h-11">Documentos</Link>
+                          <DocumentContextLink to={schoolDocumentsLink(cycle.id, school.id)} className="fni-toolbar-button min-h-11">Documentos</DocumentContextLink>
                           <Link to={schoolReviewLink(cycle.id, school.id)} className="fni-toolbar-button-primary min-h-11">Revisión</Link>
                         </div>
                       </li>

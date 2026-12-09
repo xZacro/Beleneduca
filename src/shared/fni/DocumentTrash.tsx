@@ -3,6 +3,7 @@ import { ApiError } from "../api";
 import { listDocumentTrash, restoreDocument } from "./documentClient";
 import type { DocumentTrash as TrashData, TrashedDocument } from "./documentContracts";
 import DocumentsPageHeader from "./DocumentsPageHeader";
+import { DocumentRefreshButton } from "./DocumentNavigation";
 import { DocumentRowLayout } from "./DocumentFileRow";
 import { PdfName } from "./PdfActions";
 import type { DocumentViewControls } from "./SchoolDocumentViews";
@@ -59,9 +60,9 @@ export default function DocumentTrash({ schoolId, schoolLabel, includePermanents
   const query = search.trim().toLocaleLowerCase("es-CL");
   const visible = (data?.items ?? []).filter((item) => (origin === "all" || item.kind === origin) && `${item.name} ${item.cycleName ?? ""} ${item.indicatorName ?? ""}`.toLocaleLowerCase("es-CL").includes(query));
   return <div className="fni-page-shell">
+    {controls?.backAction}
     <DocumentsPageHeader title="Papelera" schoolLabel={schoolLabel} description="Consulta los documentos eliminados y recupéralos dentro del plazo indicado.">
-      <button type="button" disabled={loading || Boolean(restoring)} className="fni-toolbar-button min-h-11 disabled:opacity-50" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Actualizar lista</button>
-      {controls?.backAction}
+      <DocumentRefreshButton disabled={loading || Boolean(restoring)} onClick={() => { setError(""); setAttempt(value => value + 1); }} />
     </DocumentsPageHeader>
     {controls?.navigation}
     <div className="grid gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)]">

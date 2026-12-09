@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ROUTES } from "../../app/routes/routeConfig";
 import { listSchools } from "../admin/client";
 import type { SchoolSummaryDto } from "../admin/apiContracts";
@@ -9,6 +9,7 @@ export default function SchoolDocumentSwitcher({ schoolId, schoolLabel }: { scho
   const inputId = useId();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [schools, setSchools] = useState<SchoolSummaryDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -34,7 +35,7 @@ export default function SchoolDocumentSwitcher({ schoolId, schoolLabel }: { scho
       if (nextSchool === schoolId || !schools.some((school) => school.id === nextSchool)) return;
       const query = new URLSearchParams(params);
       for (const key of ["schoolId", "schoolLabel", "indicatorId", "indicator"]) query.delete(key);
-      navigate(`${ROUTES.foundation.schoolDocuments.replace(":schoolId", encodeURIComponent(nextSchool))}?${query}`);
+      navigate(`${ROUTES.foundation.schoolDocuments.replace(":schoolId", encodeURIComponent(nextSchool))}?${query}`, { state: location.state });
     }}>
       {!schools.some((school) => school.id === schoolId) && <option value={schoolId}>{schoolLabel}</option>}
       {schools.map((school) => <option key={school.id} value={school.id}>{formatSchoolDisplayName(school)}</option>)}

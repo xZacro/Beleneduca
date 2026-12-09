@@ -18,6 +18,7 @@ server/.data/
 backups/
 demo-local/
 entregas/
+output/
 .fni-publicacion.lock
 
 # Internal privacy assessments and draft notices for the foundation

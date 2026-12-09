@@ -15,6 +15,7 @@ import {
   statusFromPct,
 } from "../../../shared/fni/logic";
 import IndicatorEvidence from "../../../shared/fni/IndicatorEvidence";
+import { DocumentContextLink } from "../../../shared/fni/DocumentNavigation";
 import AreaIcon from "../../../shared/fni/AreaIcon";
 import { defaultIndicatorResponse, getIndicatorFiles, type IndicatorResponse, type SchoolCycleRef, type UploadedPdf } from "../../../shared/fni/types";
 import { useFniWorkspace } from "../../../shared/fni/useFniWorkspace";
@@ -480,9 +481,9 @@ function SchoolFormWorkspace({
             ))}
           </select>
 
-          <Link to={documentsHref} className="fni-toolbar-button">
+          <DocumentContextLink to={documentsHref} className="fni-toolbar-button">
             Ver documentos
-          </Link>
+          </DocumentContextLink>
 
           <Link to={reviewHref} className="fni-toolbar-button-primary">
             Ir a revisión

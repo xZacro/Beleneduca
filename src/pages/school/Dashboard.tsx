@@ -1,4 +1,5 @@
 import KpiCard from "../../shared/ui/MetricCard";
+import { DocumentContextLink } from "../../shared/fni/DocumentNavigation";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { ROUTES } from "../../app/routes/routeConfig";
@@ -240,9 +241,9 @@ export default function Dashboard() {
           <select aria-label="Ciclo" className="fni-cycle-select" value={cycleId} disabled={cyclesLoading} onChange={(event) => { const next = new URLSearchParams(searchParams); next.set("cycleId", event.target.value); setSearchParams(next); }}>
             {cycles.map(cycle => <option key={cycle.id} value={cycle.id}>{cycle.name}</option>)}
           </select>
-          <Link to={documentsHref} className="fni-toolbar-button">
+          <DocumentContextLink to={documentsHref} className="fni-toolbar-button">
             Ver documentos
-          </Link>
+          </DocumentContextLink>
 
 
 

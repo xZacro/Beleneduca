@@ -5,6 +5,7 @@ import { getFniRepository } from "../../shared/fni/repository";
 import type { FoundationReviewStatus, FoundationSchoolRow } from "../../shared/fni/schools";
 import { normalizeSchoolCode, normalizeSchoolName } from "../../shared/fni/schools";
 import SchoolLogo from "../../shared/fni/SchoolLogo";
+import { DocumentContextLink } from "../../shared/fni/DocumentNavigation";
 import { useCycleOptions } from "../../shared/useCycleOptions";
 
 type ReviewStatus = FoundationReviewStatus;
@@ -86,17 +87,32 @@ function StatCard({ label, value, hint, tone = "blue" }: { label: string; value:
 export default function FoundationSchoolsPage() {
   const repository = getFniRepository();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialCycleId = searchParams.get("cycleId") ?? "2026";
-  const [cycleId, setCycleId] = useState<string>(initialCycleId);
+  const cycleId = searchParams.get("cycleId") ?? "2026";
   const { cycles, loading: cyclesLoading } = useCycleOptions(cycleId);
 
-  const [view, setView] = useState<"cards" | "table">("cards");
+  const view = searchParams.get("vista") === "tabla" ? "table" : "cards";
+  const q = searchParams.get("q") ?? "";
+  const statusParam = searchParams.get("estado") ?? "ALL";
+  const status: ReviewStatus | "ALL" = Object.keys(STATUS_LABEL).includes(statusParam) ? statusParam as ReviewStatus : "ALL";
+  const bucketParam = searchParams.get("avance") ?? "ALL";
+  const bucket = ["0-25", "26-50", "51-75", "76-100"].includes(bucketParam) ? bucketParam : "ALL";
+  const onlyBlocked = searchParams.get("bloqueados") === "1";
+  const sortParam = searchParams.get("orden") ?? "completionAsc";
+  const sort: SortKey = ["completionAsc", "completionDesc", "lastActivityDesc", "blockingDesc"].includes(sortParam) ? sortParam as SortKey : "completionAsc";
 
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState<ReviewStatus | "ALL">("ALL");
-  const [bucket, setBucket] = useState<"ALL" | "0-25" | "26-50" | "51-75" | "76-100">("ALL");
-  const [onlyBlocked, setOnlyBlocked] = useState(false);
-  const [sort, setSort] = useState<SortKey>("completionAsc");
+  function changeFilter(key: string, value: string, defaultValue = "") {
+    setSearchParams(current => {
+      const next = new URLSearchParams(current);
+      if (value && value !== defaultValue) next.set(key, value); else next.delete(key);
+      return next;
+    }, { replace: true });
+  }
+  const setView = (value: "cards" | "table") => changeFilter("vista", value === "table" ? "tabla" : "");
+  const setQ = (value: string) => changeFilter("q", value);
+  const setStatus = (value: ReviewStatus | "ALL") => changeFilter("estado", value, "ALL");
+  const setBucket = (value: string) => changeFilter("avance", value, "ALL");
+  const setOnlyBlocked = (value: boolean) => changeFilter("bloqueados", value ? "1" : "");
+  const setSort = (value: SortKey) => changeFilter("orden", value, "completionAsc");
 
   const [items, setItems] = useState<SchoolRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -111,10 +127,6 @@ export default function FoundationSchoolsPage() {
   function buildSchoolDisplayName(school: SchoolRow) {
     return normalizeSchoolName(normalizeSchoolCode(school.code), school.name);
   }
-
-  useEffect(() => {
-    setCycleId(initialCycleId);
-  }, [initialCycleId]);
 
   const load = async () => {
     setLoading(true);
@@ -197,7 +209,6 @@ export default function FoundationSchoolsPage() {
             value={cycleId}
             onChange={(e) => {
               const nextCycleId = e.target.value;
-              setCycleId(nextCycleId);
               const nextSearchParams = new URLSearchParams(searchParams);
               nextSearchParams.set("cycleId", nextCycleId);
               setSearchParams(nextSearchParams, { replace: true });
@@ -381,12 +392,12 @@ export default function FoundationSchoolsPage() {
               </div>
 
               <div className="mt-5 grid grid-cols-1 gap-2">
-                <Link
+                <DocumentContextLink
                   to={`/foundation/schools/${encodeURIComponent(s.id)}/documents${cycleQuery}&schoolLabel=${encodeURIComponent(buildSchoolLabel(s))}`}
                   className="fni-toolbar-button min-h-11 w-full text-center"
                 >
                   Documentos
-                </Link>
+                </DocumentContextLink>
                 <Link
                   to={`/foundation/schools/${encodeURIComponent(s.id)}/review${cycleQuery}&schoolLabel=${encodeURIComponent(buildSchoolLabel(s))}`}
                   className="fni-toolbar-button-primary min-h-11 w-full text-center"
@@ -453,12 +464,12 @@ export default function FoundationSchoolsPage() {
                     <td className="px-4 py-3 text-slate-600">{fmtAgo(s.lastActivityAt)}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="grid grid-cols-2 gap-2">
-                        <Link
+                        <DocumentContextLink
                           to={`/foundation/schools/${encodeURIComponent(s.id)}/documents${cycleQuery}&schoolLabel=${encodeURIComponent(buildSchoolLabel(s))}`}
                           className="fni-toolbar-button min-h-11 w-full text-center text-xs"
                         >
                           Documentos
-                        </Link>
+                        </DocumentContextLink>
                         <Link
                           to={`/foundation/schools/${encodeURIComponent(s.id)}/review${cycleQuery}&schoolLabel=${encodeURIComponent(buildSchoolLabel(s))}`}
                           className="fni-toolbar-button-primary min-h-11 w-full text-center text-xs"

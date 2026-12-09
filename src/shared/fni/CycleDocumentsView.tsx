@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ROUTES } from "../../app/routes/routeConfig";
 import { useCycleOptions } from "../useCycleOptions";
 import { useSchoolDisplayName } from "../useSchoolDirectory";
@@ -25,6 +25,7 @@ const focusClass = "focus-visible:outline focus-visible:outline-2 focus-visible:
 
 export default function CycleDocumentsView({ schoolId: requestedSchoolId, foundation = false, controls }: { schoolId: string | null; foundation?: boolean; controls?: DocumentViewControls }) {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const [search, setSearch] = useState("");
   const [area, setArea] = useState("");
   const [origin, setOrigin] = useState("");
@@ -83,9 +84,9 @@ export default function CycleDocumentsView({ schoolId: requestedSchoolId, founda
   }
 
   return <div className="fni-page-shell" data-evidence-focus-fallback tabIndex={-1}>
+    {controls?.backAction}
     <DocumentsPageHeader title={foundation ? "Documentos del colegio" : "Documentos"} schoolLabel={schoolLabel} description="Abre el nombre de un PDF para verlo, o usa sus botones para descargarlo y eliminarlo.">
-        {controls?.backAction}
-        <div className="w-full min-w-0 space-y-1 sm:w-auto sm:max-w-xs"><label htmlFor={cycleInputId} className="fni-field-label">Ciclo</label><select id={cycleInputId} value={ref.cycleId} disabled={cyclesLoading || selection.busy} className={`fni-toolbar-select min-h-11 w-full min-w-0 ${focusClass}`} onChange={(event) => setParams((current) => { const next = new URLSearchParams(current); next.set("cycleId", event.currentTarget.value); return next; })}>{cycles.map((item) => <option key={item.id} value={item.id}>{item.name}{item.isClosed ? " · Solo consulta" : ""}</option>)}</select></div>
+        <div className="w-full min-w-0 space-y-1 sm:w-auto sm:max-w-xs"><label htmlFor={cycleInputId} className="fni-field-label">Ciclo</label><select id={cycleInputId} value={ref.cycleId} disabled={cyclesLoading || selection.busy} className={`fni-toolbar-select min-h-11 w-full min-w-0 ${focusClass}`} onChange={(event) => setParams((current) => { const next = new URLSearchParams(current); next.set("cycleId", event.currentTarget.value); return next; }, { state: location.state })}>{cycles.map((item) => <option key={item.id} value={item.id}>{item.name}{item.isClosed ? " · Solo consulta" : ""}</option>)}</select></div>
         <button type="button" disabled={!canEdit || selection.busy} className="fni-toolbar-button-primary min-h-11 disabled:opacity-50" onClick={() => { setUploaded(null); setNotice(""); setUploadOpen(true); }}>Subir documento</button>
     </DocumentsPageHeader>
     {controls?.navigation}
@@ -99,7 +100,7 @@ export default function CycleDocumentsView({ schoolId: requestedSchoolId, founda
       <label className="min-w-0 space-y-1"><span className="fni-field-label">Área</span><select aria-label="Área" value={area} disabled={selection.busy} onChange={(event) => setArea(event.currentTarget.value)} className={`fni-toolbar-select min-h-11 w-full ${focusClass}`}><option value="">Todas las áreas</option>{AREAS_SCHEMA.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></label>
       <label className="min-w-0 space-y-1"><span className="fni-field-label">Tipo de documento</span><select aria-label="Tipo de documento" value={origin} disabled={selection.busy} onChange={(event) => setOrigin(event.currentTarget.value)} className={`fni-toolbar-select min-h-11 w-full ${focusClass}`}><option value="">Todos los tipos</option><option value="cycle">Del ciclo</option><option value="permanent">Permanentes</option></select></label>
     </div>
-    {selectedIndicatorId && <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600"><span>Indicador: {activeIndicator?.indicatorLabel ?? selectedIndicatorId}</span><button type="button" disabled={selection.busy} className={`min-h-11 rounded px-2 font-medium underline underline-offset-4 ${focusClass}`} onClick={() => setParams((current) => { const next = new URLSearchParams(current); next.delete("indicatorId"); return next; }, { replace: true })}>Ver todos los indicadores</button></div>}
+    {selectedIndicatorId && <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600"><span>Indicador: {activeIndicator?.indicatorLabel ?? selectedIndicatorId}</span><button type="button" disabled={selection.busy} className={`min-h-11 rounded px-2 font-medium underline underline-offset-4 ${focusClass}`} onClick={() => setParams((current) => { const next = new URLSearchParams(current); next.delete("indicatorId"); return next; }, { replace: true, state: location.state })}>Ver todos los indicadores</button></div>}
     <section aria-label="Archivos del ciclo" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold text-slate-900">Archivos</h2><p role="status" className="text-sm text-slate-600">{files.length === 1 ? "1 PDF visible" : `${files.length} PDF visibles`}</p></div>
       <DocumentSelectionToolbar selection={selection} context={ref} fileContexts={fileContexts} onRemove={canEdit ? remove : undefined} />
@@ -112,7 +113,7 @@ export default function CycleDocumentsView({ schoolId: requestedSchoolId, founda
       setEvidence(indicatorId, files);
       setUploaded({ documents, indicatorLabel: uploadIndicators.find((indicator) => indicator.id === indicatorId)?.label ?? indicatorId });
       setUploadOpen(false); setSearch(""); setArea(""); setOrigin(""); selection.clear();
-      if (selectedIndicatorId && selectedIndicatorId !== indicatorId) setParams((current) => { const next = new URLSearchParams(current); next.delete("indicatorId"); return next; }, { replace: true });
+      if (selectedIndicatorId && selectedIndicatorId !== indicatorId) setParams((current) => { const next = new URLSearchParams(current); next.delete("indicatorId"); return next; }, { replace: true, state: location.state });
     }} />}
     {toRemove && <RemoveEvidenceDialog files={[toRemove.file]} context={{ ...ref, indicatorLabel: toRemove.indicatorLabel }} disabled={!canEdit} onDismiss={() => setToRemove(null)} onConfirm={async () => {
       selection.setBusy(true);

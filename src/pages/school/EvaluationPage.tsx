@@ -1,5 +1,6 @@
 ﻿import { useMemo } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { DocumentContextLink } from "../../shared/fni/DocumentNavigation";
 
 import { getUser } from "../../shared/auth";
 import {
@@ -579,9 +580,9 @@ function EvaluationWorkspace({
             ))}
           </select>
 
-          <Link to={documentsHref} className="fni-toolbar-button">
+          <DocumentContextLink to={documentsHref} className="fni-toolbar-button">
             Ver documentos
-          </Link>
+          </DocumentContextLink>
 
           {!cycleLocked && (submission.status === "borrador" || submission.status === "devuelto") ? (
             <button type="button" onClick={onSend} className="fni-toolbar-button-primary">

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { listPermanentDocuments, permanentDocumentCategories } from "./documentClient";
 import DocumentFileRow from "./DocumentFileRow";
 import DocumentsPageHeader from "./DocumentsPageHeader";
+import { DocumentRefreshButton } from "./DocumentNavigation";
 import DocumentSelectionToolbar from "./DocumentSelectionToolbar";
 import PermanentDocumentDeleteDialog from "./PermanentDocumentDeleteDialog";
 import UploadPermanentDocumentDialog from "./UploadPermanentDocumentDialog";
@@ -54,9 +55,9 @@ export default function PermanentDocuments({ schoolId, schoolLabel, canUpload, c
   }
 
   return <div className="fni-page-shell" data-evidence-focus-fallback tabIndex={-1}>
-    <DocumentsPageHeader title="Documentos permanentes" schoolLabel={schoolLabel} description={canUpload ? "Abre el nombre de un PDF para verlo, o usa sus botones para descargarlo y eliminarlo." : "Abre el nombre de un PDF para verlo o descárgalo para consultarlo."}>
-      <button type="button" disabled={loading || selection.busy} className="fni-toolbar-button min-h-11 disabled:opacity-50" onClick={reload}>Actualizar lista</button>
-      {controls?.backAction}
+    {controls?.backAction}
+    <DocumentsPageHeader title="Documentos permanentes" schoolLabel={schoolLabel} description="PDF guardados una vez por colegio para usarlos en distintos ciclos. Para agregarlos a un indicador, usa Adjuntar desde permanentes en sus evidencias.">
+      <DocumentRefreshButton disabled={loading || selection.busy} onClick={reload} />
       {canUpload && <button type="button" disabled={loading || Boolean(loadError) || selection.busy} className="fni-toolbar-button-primary min-h-11 disabled:opacity-50" onClick={() => showUpload()}>Subir documento</button>}
     </DocumentsPageHeader>
     {controls?.navigation}

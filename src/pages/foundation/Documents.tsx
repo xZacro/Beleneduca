@@ -8,6 +8,8 @@ import CatalogDocumentDeleteDialog from "../../shared/fni/CatalogDocumentDeleteD
 import CatalogUploadDialog, { type CatalogUploadChoice } from "../../shared/fni/CatalogUploadDialog";
 import DocumentFileRow from "../../shared/fni/DocumentFileRow";
 import DocumentsPageHeader from "../../shared/fni/DocumentsPageHeader";
+import { DocumentContextLink, DocumentRefreshButton } from "../../shared/fni/DocumentNavigation";
+import { documentTabClass } from "../../shared/fni/documentNavigationState";
 import DocumentTrashAccess from "../../shared/fni/DocumentTrashAccess";
 import DocumentSelectionToolbar from "../../shared/fni/DocumentSelectionToolbar";
 import { downloadDocumentReferences, listDocumentCatalog, permanentDocumentCategories } from "../../shared/fni/documentClient";
@@ -51,7 +53,7 @@ export default function Documents() {
   const categoryId = params.get("categoryId") ?? "";
   const versions = params.get("versions") ?? "all";
   const search = params.get("q") ?? "";
-  const advanced = kind !== "all" || Boolean(categoryId) || versions !== "all";
+  const advanced = Boolean(categoryId) || versions !== "all";
 
   useEffect(() => {
     if (data && focusNextPage.current) {
@@ -116,7 +118,7 @@ export default function Documents() {
   }
   function location(entry: CatalogDocument) {
     return <>
-      <Link to={schoolHref(entry)} className={`block rounded text-sm font-medium text-slate-700 underline-offset-4 hover:underline ${focusClass}`}>{entry.schoolCode} - {entry.schoolName}</Link>
+      <DocumentContextLink to={schoolHref(entry)} className={`block rounded text-sm font-medium text-slate-700 underline-offset-4 hover:underline ${focusClass}`}>{entry.schoolCode} - {entry.schoolName}</DocumentContextLink>
       {entry.categoryLabel && <p className="text-sm text-slate-600">{entry.categoryLabel}</p>}
       {entry.kind === "evidence" ? usageLink(entry, entry.uses[0]) : entry.uses.length ? <details className="text-sm text-slate-600"><summary className={`min-h-11 cursor-pointer rounded py-3 ${focusClass}`}>Usos en ciclos ({entry.uses.length})</summary><ul className="space-y-2 pb-2">{entry.uses.map((use) => <li key={use.evidenceId}>{usageLink(entry, use)}</li>)}</ul></details> : <p className="text-xs text-slate-500">Disponible en biblioteca · Sin usos en ciclos</p>}
       {entry.blockedReason && <p className="text-xs text-slate-500">{entry.blockedReason}</p>}
@@ -125,10 +127,14 @@ export default function Documents() {
 
   return <div className="fni-page-shell" data-evidence-focus-fallback tabIndex={-1}>
     <DocumentsPageHeader title="Documentos" description="Consulta los PDF de todos los colegios. Los permanentes aparecen una vez y muestran sus ciclos de uso.">
-      <button type="button" disabled={selection.busy} className="fni-toolbar-button min-h-11 disabled:opacity-50" onClick={refresh}>Actualizar lista</button>
-      <DocumentTrashAccess schools={directory?.schools ?? []} schoolId={schoolId} disabled={!directory || directoryError || selection.busy} />
+      <DocumentRefreshButton disabled={selection.busy} onClick={refresh} />
       <button ref={uploadButton} type="button" disabled={!directory || directoryError || selection.busy} className="fni-toolbar-button-primary min-h-11 disabled:opacity-50" onClick={() => { setNotice(null); setUpload("choose"); }}>Subir documento</button>
     </DocumentsPageHeader>
+    <nav aria-label="Tipos de documentos" className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-slate-200">
+      {([{ id: "all", label: "Todos" }, { id: "evidence", label: "Del ciclo" }, { id: "permanent", label: "Permanentes" }] as const).map(view => <button key={view.id} type="button" aria-pressed={kind === view.id} disabled={selection.busy} className={`${documentTabClass(kind === view.id)} disabled:opacity-50`} onClick={() => choose("kind", view.id)}>{view.label}</button>)}
+      <div className="ml-auto"><DocumentTrashAccess schools={directory?.schools ?? []} schoolId={schoolId} disabled={!directory || directoryError || selection.busy} /></div>
+    </nav>
+    {kind === "permanent" && <p className="text-sm text-slate-600">Solo documentos permanentes. Elige Todos los ciclos para incluir también los PDF que todavía no se han usado en un ciclo.</p>}
     {notice && <div role="status" className="space-y-1 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900"><p>{notice.text}</p>{notice.files?.slice(0, 3).map(file => <PdfName key={file.id} file={file} />)}{notice.files && notice.files.length > 3 && <p>Y {notice.files.length - 3} PDF más.</p>}</div>}
     {directoryError && <p role="alert" className="text-sm text-rose-700">No se pudieron cargar los filtros de colegio y ciclo. Pulsa Actualizar lista para volver a intentarlo.</p>}
     <div className="space-y-3 rounded-xl bg-slate-50 p-3">
@@ -137,19 +143,18 @@ export default function Documents() {
         <label className="min-w-0 space-y-1"><span className="fni-field-label">Colegio</span><select aria-label="Colegio" value={schoolId} disabled={!directory || selection.busy} className={fieldClass} onChange={(event) => choose("schoolId", event.currentTarget.value)}><option value="">Todos los colegios</option>{schoolId && !directory?.schools.some((row) => row.id === schoolId) && <option value={schoolId}>Colegio no disponible</option>}{directory?.schools.map((school) => <option key={school.id} value={school.id}>{formatSchoolDisplayName(school)}</option>)}</select></label>
         <label className="min-w-0 space-y-1"><span className="fni-field-label">Ciclo de uso</span><select aria-label="Ciclo de uso" value={cycleId} disabled={!directory || selection.busy} className={fieldClass} onChange={(event) => choose("cycleId", event.currentTarget.value)}><option value="">Todos los ciclos</option>{cycleId && !directory?.cycles.some((row) => row.id === cycleId) && <option value={cycleId}>Ciclo no disponible</option>}{directory?.cycles.map((cycle) => <option key={cycle.id} value={cycle.id}>{cycle.name}{cycle.isClosed || cycle.status !== "OPEN" ? " · Solo consulta" : ""}</option>)}</select></label>
       </div>
-      <details open={advanced}><summary className={`w-fit min-h-11 cursor-pointer rounded py-3 text-sm font-medium text-slate-700 ${focusClass}`}>Tipo, categoría y versiones{advanced ? " · Filtros activos" : ""}</summary><div className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-3">
-        <label className="min-w-0 space-y-1"><span className="fni-field-label">Tipo de documento</span><select aria-label="Tipo de documento" value={kind} disabled={selection.busy} className={fieldClass} onChange={(event) => choose("kind", event.currentTarget.value)}><option value="all">Todos los tipos</option><option value="evidence">Del ciclo</option><option value="permanent">Permanentes</option></select></label>
+      <details open={advanced}><summary className={`w-fit min-h-11 cursor-pointer rounded py-3 text-sm font-medium text-slate-700 ${focusClass}`}>Categoría y versiones{advanced ? " · Filtros activos" : ""}</summary><div className="grid gap-3 pt-2 sm:grid-cols-2">
         <label className="min-w-0 space-y-1"><span className="fni-field-label">Categoría permanente</span><select aria-label="Categoría permanente" value={categoryId} disabled={selection.busy || kind === "evidence"} className={fieldClass} onChange={(event) => choose("categoryId", event.currentTarget.value)}><option value="">Todas las categorías</option>{categoryGroups.map((group) => <optgroup key={group} label={group}>{permanentDocumentCategories.filter((row) => row.group === group).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</optgroup>)}</select></label>
         <label className="min-w-0 space-y-1"><span className="fni-field-label">Versiones permanentes</span><select aria-label="Versiones permanentes" value={versions} disabled={selection.busy || kind !== "permanent"} className={fieldClass} onChange={(event) => choose("versions", event.currentTarget.value)}><option value="all">Todas las versiones</option><option value="current">Actuales</option><option value="previous">Anteriores</option></select></label>
       </div></details>
-      {(schoolId || cycleId || search || advanced) && <button type="button" disabled={selection.busy} className={`min-h-11 rounded px-1 text-sm font-medium text-slate-600 underline underline-offset-4 ${focusClass}`} onClick={() => setParams({}, { replace: true })}>Limpiar filtros</button>}
+      {(schoolId || cycleId || search || kind !== "all" || advanced) && <button type="button" disabled={selection.busy} className={`min-h-11 rounded px-1 text-sm font-medium text-slate-600 underline underline-offset-4 ${focusClass}`} onClick={() => setParams({}, { replace: true })}>Limpiar filtros</button>}
     </div>
-    <section aria-label="Todos los documentos" className="space-y-3" aria-busy={!data && !error}>
+    <section aria-label="Lista de documentos" className="space-y-3" aria-busy={!data && !error}>
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 ref={listHeading} tabIndex={-1} className="scroll-mt-32 text-base font-semibold text-slate-900 focus:outline-none">Archivos</h2>{data && <p role="status" className="text-sm text-slate-600">{data.total} PDF · {data.schoolCount} {data.schoolCount === 1 ? "colegio" : "colegios"} · {data.permanentCount} {data.permanentCount === 1 ? "permanente" : "permanentes"}</p>}</div>
       {error ? <div className="space-y-2 rounded-xl border border-slate-200 p-4"><p role="alert" className="text-sm text-rose-700">{error}</p><button type="button" className="fni-toolbar-button" onClick={refresh}>Reintentar</button></div> : !data ? <p role="status" className="text-sm text-slate-600">Buscando documentos…</p> : <>
         <DocumentSelectionToolbar selection={selection} selectAllLabel="Seleccionar esta página" removeDisabled={readOnlySelected} onRequestRemove={() => { setNotice(null); setToDelete(selected.map((entry) => ({ id: entry.file.id!, kind: entry.kind }))); }} onDownload={async () => { await downloadDocumentReferences(selected.map((entry) => ({ file: entry.file, reference: entry.download }))); }} />
         {readOnlySelected && <p className="text-sm text-slate-600">La selección incluye documentos de solo consulta. Puedes descargarlos; desmárcalos para eliminar los demás.</p>}
-        {items.length ? <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">{items.map((entry) => <DocumentFileRow key={entry.key} file={{ ...entry.file, id: entry.key }} selection={selection} contextLabel="Colegio y ubicación" actionContext={`${entry.schoolCode} - ${entry.schoolName}`} context={location(entry)} detailLabel={entry.kind === "permanent" ? `Permanente · ${entry.inLibrary ? entry.isCurrent ? "Versión actual" : "Versión anterior" : "Retirado de biblioteca"}` : "Del ciclo"} canRemove={entry.canDelete} onRemove={() => { setNotice(null); setToDelete([{ id: entry.file.id!, kind: entry.kind }]); }} />)}</ul> : <p className="rounded-xl border border-dashed border-slate-200 p-5 text-sm text-slate-600">{schoolId || cycleId || search || advanced ? "No hay PDF que coincidan con los filtros." : "Todavía no hay documentos disponibles."}</p>}
+        {items.length ? <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">{items.map((entry) => <DocumentFileRow key={entry.key} file={{ ...entry.file, id: entry.key }} selection={selection} contextLabel="Colegio y ubicación" actionContext={`${entry.schoolCode} - ${entry.schoolName}`} context={location(entry)} detailLabel={entry.kind === "permanent" ? `Permanente · ${entry.inLibrary ? entry.isCurrent ? "Versión actual" : "Versión anterior" : "Retirado de biblioteca"}` : "Del ciclo"} canRemove={entry.canDelete} onRemove={() => { setNotice(null); setToDelete([{ id: entry.file.id!, kind: entry.kind }]); }} />)}</ul> : <p className="rounded-xl border border-dashed border-slate-200 p-5 text-sm text-slate-600">{schoolId || cycleId || search || kind !== "all" || advanced ? "No hay PDF que coincidan con los filtros." : "Todavía no hay documentos disponibles."}</p>}
         {data.pageCount > 1 && <nav aria-label="Páginas de documentos" className="flex flex-wrap items-center justify-between gap-2"><button type="button" disabled={data.page === 1 || selection.busy} className="fni-toolbar-button min-h-11 disabled:opacity-50" onClick={() => goToPage(data.page - 1)}>Anterior</button><p className="text-sm text-slate-600">Página {data.page} de {data.pageCount}</p><button type="button" disabled={data.page === data.pageCount || selection.busy} className="fni-toolbar-button min-h-11 disabled:opacity-50" onClick={() => goToPage(data.page + 1)}>Siguiente</button></nav>}
       </>}
     </section>

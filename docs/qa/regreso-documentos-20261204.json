@@ -1,0 +1,46 @@
+{
+  "task": "UX-REGRESO-DOCUMENTOS-20261204",
+  "date": "2026-12-04",
+  "finding": "Cabecera con acciones y navegación mezcladas; falta un regreso claro al origen al consultar documentos de un colegio.",
+  "changes": [
+    "Cabecera compartida con acción principal a la derecha e icono Actualizar lista",
+    "Vistas documentales mediante pestañas subrayadas; Papelera como acceso secundario",
+    "Enlace de regreso al origen interno validado y destino alternativo para acceso directo",
+    "Filtros de Colegios en la dirección; conservación de contexto en pestañas, colegio y ciclo",
+    "Manual con capturas y explicación de regreso actualizados"
+  ],
+  "checks": {
+    "lint": "passed",
+    "typescriptAndBuild": "passed",
+    "jsonAndUnit": { "passed": 108, "failed": 0, "skipped": 0 },
+    "postgresqlRerun": false,
+    "backendSchemaOrPermissionsChanged": false,
+    "browserObservedConsoleErrors": 0,
+    "returnsObserved": [
+      "Colegios: Casa Central, Pendiente y tabla conservados tras pestañas, cambio de ciclo y F5",
+      "Catálogo: Permanentes, CACE, búsqueda Resolución y ciclo 2026 conservados tras Papelera",
+      "Revisión: CACE y búsqueda capacidad conservados después de cambiar a CCOC en Documentos",
+      "Formulario: destino original y regreso efectivo",
+      "Vista Colegio: regreso a Mi colegio y a Evaluación"
+    ],
+    "smallScreen": { "width": 320, "documentWidth": 305, "tabHeight": 46, "viewportRestored": true },
+    "finalView": "Plataforma real, Documentos sin filtros, sin diálogo o vista simulada",
+    "comparedDemoFiles": 19,
+    "demoDataPreserved": true,
+    "demoExclusions": ["db.meta.updatedAt", "audit.json", "sessions.json", "audit-proof"],
+    "documentsResponsesOrAccountsModified": false
+  },
+  "manual": {
+    "edition": "2026-12-04",
+    "pages": 11,
+    "chapters": 10,
+    "indexDestinations": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    "allPagesRenderedAndInspected": true,
+    "pdfSha256": "E7A10FE14AF1E1CBF597D8F0E45D8FC3AC1667FD16B37504D3CE1ECF476AEEB1",
+    "pdfCopiesMatch": true,
+    "htmlEmbeddedImages": 2,
+    "screenshots": ["docs/assets/manual-20261204/documentos-permanentes.jpg", "docs/assets/manual-20261204/revision-permanentes.jpg", "docs/assets/manual-20261204/colegio-permanentes-regreso.jpg"]
+  },
+  "serverDeploymentPerformed": false,
+  "limits": "Revisión local con cuenta de Plataforma y vista de Colegio. Falta validación institucional de los ajustes, publicación y comprobación de producción. No sustituye la evaluación completa con usuarios o ayudas de asistencia."
+}
