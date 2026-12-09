@@ -12,7 +12,7 @@ function errorMessage(cause: unknown) {
     if (cause.status === 401) return "Tu sesión terminó. Vuelve a ingresar para continuar.";
     if (cause.status < 500 && !cause.message.includes(cause.path)) return cause.message;
   }
-  return "No se pudo consultar o vincular el documento. Revisa tu conexión y vuelve a intentarlo.";
+  return "No se pudo consultar o adjuntar el documento. Revisa tu conexión y vuelve a intentarlo.";
 }
 
 export default function PermanentDocumentPicker({ context, indicatorId, indicatorLabel, files, disabled, onLinked, onBusyChange }: {
@@ -27,6 +27,7 @@ export default function PermanentDocumentPicker({ context, indicatorId, indicato
   const searchId = useId();
   const categoryId = useId();
   const selectId = useId();
+  const helpId = useId();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [linking, setLinking] = useState(false);
@@ -83,26 +84,26 @@ export default function PermanentDocumentPicker({ context, indicatorId, indicato
     try {
       const result = await linkPermanentDocument(context, indicatorId, selected.id);
       if (active.current) {
-        onLinked(result.files); setSelectedId(""); setSearch(""); setCategory(""); setNotice(`${selected.name} se vinculó a este indicador.`);
+        onLinked(result.files); setSelectedId(""); setSearch(""); setCategory(""); setNotice(`${selected.name} se agregó a este indicador. Sigue disponible en Permanentes.`);
         focusNext.current = "selection";
       }
     } catch (cause) { if (active.current) setError(errorMessage(cause)); }
     finally { submitting.current = false; onBusyChange(false); if (active.current) setLinking(false); }
   }
 
-  if (!open) return <button ref={opener} type="button" disabled={disabled} className="fni-toolbar-button disabled:opacity-50" onClick={() => {
+  if (!open) return <div className="space-y-1"><button ref={opener} type="button" aria-describedby={helpId} disabled={disabled} className="fni-toolbar-button min-h-11 disabled:opacity-50" onClick={() => {
     setOpen(true); setSearch(""); setCategory(""); focusNext.current = "search"; void load();
-  }}>Usar documento permanente</button>;
+  }}>Adjuntar desde permanentes</button><p id={helpId} className="text-xs text-slate-600">Elige un PDF ya guardado de este colegio y agrégalo a este indicador sin volver a subirlo.</p></div>;
 
   return <section aria-label={`Permanentes para ${indicatorLabel}`} className="space-y-3 rounded-xl border border-slate-200 bg-white p-3" onKeyDown={(event) => { if (event.key === "Escape" && !submitting.current) { event.preventDefault(); event.stopPropagation(); close(); } }}>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h5 ref={heading} tabIndex={-1} className="text-sm font-semibold text-slate-900">Permanentes del colegio</h5>
+      <h5 ref={heading} tabIndex={-1} className="text-sm font-semibold text-slate-900">Adjuntar desde documentos permanentes</h5>
       <div className="flex flex-wrap gap-3 text-sm">
         <button type="button" disabled={loading || linking || disabled} className="min-h-11 py-1 font-medium text-slate-700 underline underline-offset-4 disabled:opacity-50" onClick={() => void load()}>Actualizar lista</button>
         <button type="button" disabled={linking} className="min-h-11 py-1 font-medium text-slate-700 underline underline-offset-4 disabled:opacity-50" onClick={close}>Cerrar</button>
       </div>
     </div>
-    <p className="text-sm text-slate-600">Puedes usar el mismo PDF en más de un indicador. Se conservan sus otros usos.</p>
+    <p className="text-sm text-slate-600">Selecciona un PDF de la biblioteca de este colegio y pulsa Adjuntar al indicador. El archivo seguirá en Permanentes y podrás usarlo en otros indicadores o ciclos.</p>
     <div className="flex flex-wrap gap-3">
       <div className="min-w-0 flex-1 basis-52 space-y-1">
         <label htmlFor={searchId} className="fni-field-label">Buscar documento</label>
@@ -127,7 +128,7 @@ export default function PermanentDocumentPicker({ context, indicatorId, indicato
             {matching.map((document) => <option key={document.id} value={document.id}>{document.name} · {categoryLabel(document.category)}</option>)}
           </select>
         </div>
-        <button type="button" disabled={!selected || disabled || linking} className="fni-toolbar-button-primary disabled:opacity-50" onClick={() => void link()}>{linking ? "Vinculando…" : "Vincular PDF"}</button>
+        <button type="button" disabled={!selected || disabled || linking} className="fni-toolbar-button-primary min-h-11 disabled:opacity-50" onClick={() => void link()}>{linking ? "Adjuntando…" : "Adjuntar al indicador"}</button>
       </div> : <p className="text-sm text-slate-600">No hay PDF que coincidan con esta búsqueda y categoría.</p>}
       {(search || category) && <button type="button" disabled={linking || disabled} className="min-h-11 py-1 text-sm font-medium text-slate-700 underline underline-offset-4 disabled:opacity-50" onClick={() => { setSearch(""); setCategory(""); setSelectedId(""); }}>Restablecer filtros</button>}
       {selected && <div className="space-y-1 rounded-lg bg-slate-50 p-3">

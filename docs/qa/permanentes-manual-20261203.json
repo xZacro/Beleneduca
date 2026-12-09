@@ -1,0 +1,44 @@
+{
+  "task": "UX-PERMANENTES-MANUAL-20261203",
+  "date": "2026-12-03",
+  "request": "Facilitar la consulta exclusiva de permanentes desde Revisión, aclarar cómo adjuntarlos y actualizar el manual con los cambios nuevos.",
+  "implementation": {
+    "reviewTabs": ["Revisión de indicadores", "Documentos permanentes"],
+    "centralTabs": ["Todos", "Del ciclo", "Permanentes"],
+    "pickerButton": "Adjuntar desde permanentes",
+    "confirmation": "Adjuntar al indicador",
+    "reusesExistingLibraryAndLinkRules": true,
+    "backendOrSchemaChanges": false
+  },
+  "checks": {
+    "lint": "passed",
+    "typescriptAndBuild": "passed",
+    "jsonAndUnit": { "passed": 108, "failed": 0, "skipped": 0 },
+    "postgresqlRerun": false,
+    "browserConsoleErrorsObserved": 0,
+    "browserScopes": ["Cuenta propia de Plataforma", "Vista de Fundación", "Vista de Administrador", "Vista de Colegio con edición de demo para formularios"],
+    "centralAllPdfCount": 6,
+    "centralPermanentCount": 3,
+    "reviewContextPreserved": ["schoolId", "cycleId", "q", "area", "indicator"],
+    "picker": ["disponibles", "ya adjuntos", "selección sin guardar", "Escape y retorno de foco"],
+    "smallScreen": { "viewportWidth": 320, "documentWidth": 305, "tabHeight": 44, "viewportRestored": true },
+    "demoComparedFiles": 19,
+    "demoDataPreserved": true,
+    "demoExclusions": ["db.meta.updatedAt", "audit.json", "sessions.json", "audit-proof"],
+    "documentsOrResponsesModified": false
+  },
+  "manual": {
+    "pages": 11,
+    "chapters": 10,
+    "internalIndexLinks": 10,
+    "formats": ["PDF", "HTML autónomo", "Markdown"],
+    "allPagesRenderedAndInspected": true,
+    "finalCorrectedPageReinspected": 6,
+    "pdfSha256": "DBA273C357BCD40A78129893142E01516079E89451F39481233A6A52A9155866",
+    "source": "scripts/manual/contenido-actualizado.json",
+    "builder": "scripts/manual/generar-manual-actualizado.py",
+    "screenshots": ["docs/assets/manual-20261203/documentos-permanentes.jpg", "docs/assets/manual-20261203/revision-permanentes.jpg"]
+  },
+  "productionDeploymentPerformed": false,
+  "limits": "Revisión local. Falta validar los nuevos nombres con Fundación y aprobar la distribución. Las vistas simuladas no son sesiones independientes de todas las personas. No acredita certificación ISO, cumplimiento legal ni evaluación completa de accesibilidad."
+}

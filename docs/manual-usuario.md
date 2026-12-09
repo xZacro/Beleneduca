@@ -1,239 +1,181 @@
-# Manual de usuario
+# Manual de uso de FNI
 
-Este archivo queda como manual general e historico. Para versiones mas detalladas y dirigidas por perfil, use:
+Edición actualizada, 9 de diciembre de 2026
 
-- [Manual de Administrador](docs/manual-administrador.pdf)
-- [Manual de Fundacion](docs/manual-fundacion.pdf)
-- [Manual de Colegio](docs/manual-colegio.pdf)
+Esta guía explica los recorridos de Colegio, Fundación, Administración y Administración de plataforma. Busca la tarea que necesitas realizar y sigue sus pasos. Las opciones disponibles dependen de tu perfil, del colegio y del estado del ciclo.
 
-Las capturas fuente viven en `docs/assets/manual-usuario/` y se usan para generar los tres PDFs anteriores.
+[Descargar el manual actualizado en PDF](manual-usuario.pdf). [Abrir la versión web](manual-usuario.html).
 
-## 1. Que hace la aplicacion
+Los manuales separados anteriores por perfil se conservan como históricos; esta edición unificada incorpora los cambios de documentos, perfiles y seguridad.
 
-La plataforma FNI centraliza el seguimiento de ciclos, evidencias, observaciones y revisiones para tres perfiles principales:
+## 1. Ingresar y reconocer tu perfil
 
-- Colegio: completa la evaluacion y adjunta documentos.
-- Fundacion: revisa colegios, observa hallazgos y da seguimiento al ciclo.
-- Administracion: gestiona usuarios, sesiones, auditoria y ciclos.
+Entra a https://fnibeleneduca.cl con tu correo y tu contraseña. El sistema abre el panel que corresponde a tu cuenta. En el menú lateral encontrarás las secciones permitidas para tu perfil; en una pantalla pequeña, abre Menú.
 
-## 2. Antes de comenzar
+1. Escribe tu correo y tu contraseña y pulsa Ingresar. Usa Mostrar contraseña solo si puedes hacerlo con privacidad.
+2. Revisa el perfil que aparece junto a tu nombre. Si trabajas con un colegio o ciclo, comprueba que sean los correctos antes de cargar información.
+3. Usa el menú para cambiar de sección. En un equipo compartido, termina siempre con Salir.
 
-- Usa un navegador moderno.
-- Ten a mano tu correo institucional y tu contrasena.
-- Si estas en ambiente de prueba, usa las credenciales demo definidas por el equipo.
-- Si el navegador te deja fuera por inactividad, vuelve a iniciar sesion.
+| Perfil | Trabajo habitual |
+| --- | --- |
+| Colegio | Responde su evaluación, carga PDF del ciclo, adjunta permanentes disponibles y atiende observaciones. Solo consulta su colegio. |
+| Fundación | Revisa colegios, respuestas y evidencias, y gestiona los documentos permanentes dentro de sus permisos. |
+| Administrador | Realiza seguimiento y revisión; gestiona cuentas de Colegio, accesos y actividad dentro de su alcance. |
+| Administrador de plataforma | Gestiona los perfiles privilegiados y revisa las vistas y la actividad de la plataforma. |
 
-## 3. Como iniciar sesion
+Si olvidas la clave, escribe tu correo en el ingreso y pulsa ¿Olvidaste tu contraseña? La opción registra una solicitud de ayuda manual. No envía automáticamente un enlace para cambiarla.
 
-1. Abre la pantalla de ingreso.
-2. Escribe tu correo y tu contrasena.
-3. Presiona `Ingresar`.
-4. La plataforma te llevara automaticamente al panel que corresponde a tu perfil.
+## 2. Encontrar, ver y descargar documentos
 
-Si no recuerdas tu acceso:
+Documentos reúne los PDF y destaca su nombre. Usa Ver PDF para abrir un archivo en otra pestaña o Descargar para guardarlo. No necesitas marcar una casilla para esas acciones individuales.
 
-1. Abre la opcion de recuperacion de contrasena desde la pantalla de login.
-2. Escribe tu correo institucional.
-3. Agrega un mensaje corto explicando el problema.
-4. Presiona la opcion para enviar la solicitud.
-5. Espera a que administracion revise el caso y confirme la ayuda.
+1. Entra a Documentos. Fundación y Administración pueden filtrar por colegio; Colegio consulta únicamente su establecimiento.
+2. En la lista central, elige Todos, Del ciclo o Permanentes. Puedes combinar la pestaña con la búsqueda y los filtros de colegio y ciclo de uso.
+3. Para buscar una categoría o una versión permanente, despliega Categoría y versiones. En Permanentes, Todos los ciclos incluye también archivos que aún no se han usado en un ciclo.
+4. Para descargar varios archivos, marca sus casillas y pulsa Descargar seleccionados. Un archivo se descarga como PDF; varios se reúnen en un archivo comprimido. Cancela la selección al terminar.
 
-## 4. Navegacion general
+![Lista central con la pestaña Permanentes. Captura local con archivos de demostración.](assets/manual-20261204/documentos-permanentes.jpg)
 
-- En la parte superior veras el nombre de la institucion y tu rol activo.
-- En el menu lateral solo aparecen las secciones permitidas para tu perfil.
-- El boton `Salir` cierra tu sesion.
-- La opcion `Seguridad` permite revisar o cambiar tu contrasena.
-- Si intentas abrir una pantalla sin permiso, la app te redirige o muestra acceso denegado.
+Dentro de un colegio, usa Del ciclo o Permanentes; Papelera está a la derecha. Arriba, Volver a Colegios, Volver a Revisión o Volver a Documentos regresa al lugar desde donde entraste. En Colegios y Documentos se conservan los filtros. Si abriste una dirección directamente, el regreso lleva a Colegios o a Mi colegio, según tu perfil.
 
-## 5. Manual para colegio
+## 3. Subir varios PDF a un indicador
 
-### 5.1 Dashboard
+Un indicador puede tener varios documentos del ciclo y, además, documentos permanentes adjuntados desde la biblioteca. Los PDF conservan el nombre original con el que se cargan.
 
-El dashboard del colegio muestra:
+1. Desde Documentos, pulsa Subir documento. Si aparece una ventana inicial, elige el colegio, Documento del ciclo y el ciclo abierto. Desde un indicador puedes usar Agregar PDF y el contexto quedará preseleccionado.
+2. Elige el área y el indicador que recibirán los archivos. Comprueba el colegio y el ciclo que muestra la ventana.
+3. Selecciona varios PDF juntos. Puedes usar Ctrl o Mayús en la ventana de archivos. Revisa la lista y quita de ella cualquier archivo equivocado antes de iniciar la carga.
+4. Inicia la carga y revisa el resultado de cada PDF. Si hay pendientes o errores, reintenta los pendientes; los que ya se cargaron correctamente permanecen guardados.
+5. Confirma que los archivos aparezcan en el indicador. Abre Ver PDF para comprobar su contenido.
 
-- avance general del ciclo,
-- areas con observaciones,
-- documentos pendientes,
-- acciones recomendadas,
-- ultimos comentarios o revisiones.
+| Límite por carga | Cantidad |
+| --- | --- |
+| Archivos del mismo indicador | Hasta 100 PDF |
+| Tamaño de cada PDF | Hasta 10 MB |
+| Tamaño total del grupo | Hasta 100 MB |
 
-### 5.2 Evaluacion FNI
+Todos los PDF seleccionados en esa ventana van al mismo indicador. Si pertenecen a indicadores distintos, sepáralos por grupo. Detener carga termina el archivo en curso y deja los demás pendientes; para continuar, mantén abierta la ventana. En un ciclo cerrado no se permiten cambios.
 
-1. Entra a `Evaluacion FNI`.
-2. Revisa las preguntas visibles para cada indicador.
-3. Completa solo lo que corresponda.
-4. Guarda los cambios con frecuencia.
-5. Revisa si hay observaciones o bloqueos antes de enviar.
+## 4. Guardar y consultar documentos permanentes
 
-Consejos:
+Un permanente se guarda una vez en la biblioteca de un colegio para reutilizarlo en distintos indicadores o ciclos. Por ejemplo, una resolución o un convenio. Guardarlo en la biblioteca no lo agrega automáticamente a la evaluación.
 
-- Si una pregunta no aparece, probablemente depende de una respuesta anterior.
-- No fuerces respuestas en campos que no correspondan.
-- El avance se calcula sobre los indicadores visibles del ciclo.
+1. Desde Revisión de un colegio, abre la pestaña Documentos permanentes. También puedes entrar a Permanentes desde Documentos.
+2. Busca por nombre o categoría. En Versiones puedes elegir Actuales, Anteriores o Todas las versiones.
+3. Si tu perfil permite gestionar la biblioteca, pulsa Subir documento, elige la categoría y selecciona un PDF. Confirma con Subir PDF.
+4. Para actualizar un archivo existente, usa Subir nueva versión en su fila. Revisa el archivo y confirma la nueva versión.
 
-### 5.3 Documentos
+![Permanentes del mismo colegio, accesibles desde Revisión. La otra pestaña permite volver a los indicadores.](assets/manual-20261204/revision-permanentes.jpg)
 
-1. Entra a `Documentos`.
-2. Sube archivos PDF cuando el sistema lo solicite.
-3. Verifica que el documento aparezca en la lista.
-4. Descarga el archivo para confirmar que quedo correcto.
-5. Si necesitas corregirlo, elimina el documento y vuelve a subirlo.
+Colegio consulta la biblioteca y utiliza sus PDF desde la evaluación; la carga y eliminación de la biblioteca corresponden a los perfiles autorizados. Una versión nueva no sustituye automáticamente las evidencias que ya usan una anterior. Permanente significa reutilizable: revisa si su contenido necesita actualizarse.
 
-### 5.4 Cierre de trabajo
+## 5. Adjuntar desde permanentes a un indicador
 
-1. Confirma que la evaluacion quedo guardada.
-2. Revisa que no queden observaciones sin atender.
-3. Si todo esta listo, deja el ciclo preparado para revision de fundacion.
+Adjuntar desde permanentes permite elegir un PDF que ya está guardado en la biblioteca del mismo colegio. Esta opción reemplaza el nombre anterior Usar documento permanente y mantiene su función.
 
-## 6. Manual para fundacion
+1. Abre el indicador en Evaluación FNI, en el formulario o en Revisión, según tu perfil. Busca el recuadro Evidencias.
+2. Pulsa Adjuntar desde permanentes. Se mostrará la biblioteca disponible para ese colegio.
+3. Busca por nombre o categoría y elige un PDF en Documento permanente. Solo se ofrecen versiones actuales que todavía no están adjuntas a ese indicador.
+4. Abre el nombre del archivo si necesitas comprobar su contenido antes de adjuntarlo.
+5. Pulsa Adjuntar al indicador y espera la confirmación. El PDF aparecerá entre las evidencias y seguirá disponible en la biblioteca.
 
-### 6.1 Dashboard
+| Lo que necesitas | Opción |
+| --- | --- |
+| Cargar archivos nuevos desde tu computador al indicador | Agregar PDF |
+| Elegir un PDF ya guardado en la biblioteca del colegio | Adjuntar desde permanentes |
+| Guardar un PDF reutilizable en la biblioteca | Subir documento en Permanentes, con un perfil autorizado |
 
-La vista de fundacion resume:
+Puedes repetir el proceso para agregar otros permanentes al mismo indicador. Si todos los disponibles ya están adjuntos, el sistema lo informa. Si no aparece el PDF que buscas, revisa con administración que esté en la biblioteca del colegio, en su versión actual.
 
-- estado del ciclo,
-- colegios activos,
-- colegios con observaciones,
-- documentos faltantes,
-- areas con mayor riesgo.
+## 6. Eliminar, desvincular y recuperar un PDF
 
-### 6.2 Lista de colegios
+Antes de confirmar, revisa el nombre del archivo, el colegio y el efecto que explica la ventana. La misma palabra Eliminar puede llevar a una confirmación distinta según el origen del documento.
 
-1. Entra a `Colegios`.
-2. Usa el buscador para encontrar un establecimiento por codigo, nombre o encargado.
-3. Filtra por estado, nivel de completitud o bloqueos.
-4. Cambia entre vista de tarjetas y tabla segun te resulte mas comodo.
-5. Revisa el ciclo activo antes de analizar un colegio.
+1. Para un archivo, usa Eliminar en su fila o la acción correspondiente en sus opciones. Para varios, marca las casillas y usa Eliminar seleccionados.
+2. Lee la confirmación. Si mezcla PDF del ciclo y permanentes, revisa cuáles se eliminarán y cuáles se desvincularán.
+3. Para recuperar un archivo eliminado, entra a Documentos y pulsa Papelera. En la lista central, elige un colegio si el sistema lo solicita.
+4. Busca el PDF y pulsa Restaurar. La fila indica hasta cuándo puede recuperarse y, si no es posible, el motivo.
+5. Comprueba dónde reapareció. Si recuperaste un permanente y falta en un indicador, vuelve a adjuntarlo desde sus evidencias.
 
-### 6.3 Formulario del colegio
+| Acción y lugar | Resultado |
+| --- | --- |
+| Eliminar un PDF del ciclo | Se retira del indicador y pasa a Papelera, sujeto al plazo y a los permisos de recuperación. |
+| Desvincular del ciclo un permanente | Se quita esa evidencia del indicador; el PDF sigue en la biblioteca y conserva sus otros usos. |
+| Eliminar un permanente de la biblioteca | El sistema muestra sus usos y retira el archivo de la biblioteca. Las evidencias de ciclos cerrados se conservan para consulta. |
 
-1. Abre un colegio desde la lista.
-2. Revisa sus datos generales.
-3. Confirma responsables, estado y ciclo.
-4. Usa esta vista para corregir o completar informacion administrativa.
+La papelera muestra el plazo configurado y la fecha de cada archivo. No es un respaldo permanente. Una desvinculación no envía el permanente a la papelera. Los ciclos cerrados y las restricciones del perfil pueden impedir cambios o restauraciones.
 
-### 6.4 Documentos del colegio
+## 7. Completar y enviar la evaluación del colegio
 
-1. Abre la seccion de documentos del colegio.
-2. Revisa los archivos cargados.
-3. Descarga los documentos para validacion.
-4. Elimina o reemplaza documentos cuando corresponda.
+Mi colegio resume el avance y las observaciones. Evaluación FNI permite completar las respuestas por área e indicador. El estado del formulario y el estado de sus documentos son datos diferentes.
 
-### 6.5 Revision del colegio
+1. Elige el ciclo y abre Evaluación FNI. Selecciona un área y busca el indicador si lo necesitas.
+2. Responde las preguntas que correspondan y completa la referencia o los comentarios cuando aporten contexto. Las respuestas se guardan al modificarlas; si aparece un error de guardado, revísalo antes de salir o enviar.
+3. En Evidencias, usa Agregar PDF para archivos nuevos o Adjuntar desde permanentes para documentos de la biblioteca. Puedes combinar varios de ambos tipos.
+4. Si no corresponde presentar un documento, usa Marcar No aplica y escribe el motivo obligatorio. Si ya hay PDF adjuntos, revisa primero si corresponde retirarlos; no elimines evidencia solo para cambiar el estado.
+5. Revisa los pendientes y las observaciones. Cuando termine el trabajo, pulsa Enviar formulario y confirma el envío.
+6. Si Fundación devuelve el formulario, lee el mensaje, corrige lo solicitado y vuelve a enviarlo.
 
-1. Abre la pantalla de revision.
-2. Verifica el avance por area e indicador.
-3. Marca observaciones cuando algo no cumpla.
-4. Si el indicador no cumple, deja una explicacion clara para el colegio.
-5. Cuando corresponda, bloquea o aprueba segun el estado del ciclo.
+No aplica documental se registra en Evidencias y exige una explicación. Una respuesta No aplica en una pregunta no sustituye ese registro. Un formulario enviado o aprobado puede quedar sin edición para Colegio; un ciclo cerrado está disponible solo para consulta.
 
-### 6.6 Catalogo FNI
+## 8. Revisar colegios desde Fundación o Administración
 
-1. Entra a `Catalogo FNI`.
-2. Revisa las areas e indicadores del sistema.
-3. Abre el detalle de un indicador para ver su definicion.
-4. Usa el catalogo como referencia para revisar criterios de evaluacion.
+Panel del ciclo ofrece una visión general y prioridades de seguimiento. Colegios muestra el avance de cada establecimiento, con accesos a Documentos y Revisión.
 
-## 7. Manual para administracion
+1. Abre Colegios, elige el ciclo y busca el establecimiento. Usa Revisión para evaluar sus indicadores y Documentos para consultar los PDF.
+2. En Revisión de indicadores, filtra por área, estado o completitud. Comprueba las respuestas, la referencia, los comentarios y las evidencias antes de decidir.
+3. Abre Ver PDF cuando necesites revisar el respaldo. Usa la pestaña Documentos permanentes para consultar la biblioteca de ese colegio y vuelve a Revisión de indicadores para continuar.
+4. Escribe un comentario de revisión útil y usa la acción adecuada: Aprobar, Observar o Bloquear. Explica qué debe corregirse cuando dejes una observación o bloqueo.
+5. Para gestionar la entrega del formulario completo, usa Volver al formulario y revisa su estado y las acciones disponibles. Aprobar un indicador y aprobar la entrega completa son operaciones distintas.
 
-### 7.1 Panel administrativo
+| Estado del indicador | Uso en la revisión |
+| --- | --- |
+| Pendiente | Todavía requiere revisión. |
+| Aprobado | La evidencia y la respuesta fueron revisadas favorablemente. |
+| Observado | Se solicita corregir o completar información. |
+| Bloqueado | Existe un impedimento que requiere atención y una explicación. |
 
-La vista administrativa muestra una lectura global del sistema:
+Al cambiar entre las dos pestañas de Revisión se conserva el colegio, el ciclo y los filtros de indicadores. La biblioteca de permanentes pertenece al colegio; no se limita a los PDF utilizados en ese ciclo.
 
-- colegios,
-- usuarios,
-- actividad reciente,
-- sesiones activas,
-- documentos del ciclo,
-- estado general de la operacion.
+## 9. Administrar usuarios, accesos y actividad
 
-### 7.2 Usuarios
+Estas secciones aparecen solo para perfiles autorizados. Administración gestiona las cuentas de Colegio dentro de su alcance; Administración de plataforma dispone de funciones adicionales para perfiles privilegiados.
 
-1. Abre `Usuarios`.
-2. Busca una persona por nombre o correo.
-3. Crea un usuario nuevo si hace falta.
-4. Edita datos o roles cuando el perfil cambie.
-5. Restablece contrasenas cuando sea necesario.
+### Usuarios
 
-### 7.3 Accesos
+1. Busca por nombre, correo o colegio y filtra por rol o estado. Revisa la cuenta correcta antes de editar.
+2. Usa Crear usuario para abrir la ventana. Completa nombre, correo, perfil, estado y colegio cuando corresponda. Define una contraseña inicial que cumpla la política y confirma.
+3. Las acciones de edición y restablecimiento están en la cuenta correspondiente. Comunica las credenciales mediante el canal autorizado; no las incluyas en comentarios, documentos ni capturas.
 
-1. Abre `Accesos`.
-2. Revisa quien esta conectado.
-3. Detecta sesiones inusuales o antiguas.
-4. Usa esta pantalla para control operativo o soporte.
+### Accesos
 
-### 7.4 Actividad
+1. Consulta las sesiones y el detalle del acceso. Un estado de sesión no demuestra que una persona esté trabajando activamente.
+2. Si corresponde cerrar una sesión, utiliza su acción y revisa la confirmación. Atiende aquí las solicitudes de ayuda de acceso según el procedimiento de la Fundación.
 
-1. Abre `Actividad`.
-2. Revisa los eventos registrados por el sistema.
-3. Busca acciones relevantes por tipo o fecha.
-4. Usa la auditoria como respaldo cuando necesites confirmar un cambio.
-5. Si hay solicitudes de recuperacion de contrasena, marcarlas como resueltas cuando ya fueron atendidas.
+### Actividad y seguridad
 
-### 7.5 Ciclos
+1. Elige Actividad de colegios, Historial de documentos o Señales para revisar, según lo que necesites consultar. Plataforma dispone además de auditoría general.
+2. Filtra por colegio, cuenta, archivo y fechas; los resúmenes corresponden al mismo período. Una apertura o descarga registrada indica una solicitud atendida, no demuestra lectura ni un uso indebido posterior.
+3. Revisa el detalle y el contexto antes de concluir que existe un problema. Un acceso denegado también puede tener una causa normal de permisos. Si detectas un caso preocupante, coordina la revisión con TI.
 
-1. Revisa el ciclo activo en el dashboard.
-2. Crea un ciclo nuevo si el proceso lo requiere.
-3. Cierra el ciclo cuando ya no deban seguir cambios.
-4. Reabre un ciclo solo si existe una necesidad operativa valida.
+Las acciones realizadas por Plataforma al revisar una vista de Colegio se atribuyen a la cuenta real; no deben interpretarse como trabajo de la persona del colegio.
 
-## 8. Seguridad y buenas practicas de uso
+## 10. Plataforma, ciclos, seguridad y ayuda
 
-- No compartas credenciales.
-- Cierra sesion al terminar.
-- No cargues archivos que no correspondan al ciclo.
-- Revisa dos veces antes de aprobar o cerrar un ciclo.
-- Si un dato parece incorrecto, valida primero el contexto antes de editar.
+### Funciones de Administración de plataforma
 
-## 9. Problemas comunes
+1. En Mi panel, usa Ver otro perfil y selecciona Fundación, Administrador o Colegio. Para Colegio, elige el establecimiento.
+2. La vista de otro perfil comienza en solo lectura. Cambiar vista permite elegir otra y Volver a mi perfil regresa a tu cuenta. La edición opcional de la demo local no es una función de producción ni permite cambiar credenciales desde otro perfil.
 
-### No puedo entrar
+### Ciclos y catálogo
 
-- Verifica que el correo y la contrasena sean correctos.
-- Confirma que tu cuenta tenga el rol correcto.
-- Usa la recuperacion de contrasena si no recuerdas tus datos.
+1. En Panel del ciclo, los perfiles autorizados pueden abrir Configuración del ciclo. Antes de crear, cerrar o reabrir, comprueba el ciclo y lee la confirmación: el cierre deja sus evidencias en consulta.
+2. Catálogo FNI permite consultar áreas e indicadores. Los cambios del catálogo requieren permisos y coordinación; consulta sus criterios al completar o revisar una evaluación.
 
-### No veo una pantalla
+### Seguridad y privacidad
 
-- Probablemente tu rol no tiene permiso para esa seccion.
-- Revisa que estes usando el perfil correcto.
+1. En Seguridad y privacidad, cambia tu clave desde tu propio perfil: escribe la actual, la nueva y su confirmación. Debe tener entre 12 y 128 caracteres. Puedes usar una frase con espacios; los números y símbolos son opcionales.
+2. Al guardar la clave, tu sesión actual continúa y se cierran las demás sesiones de tu cuenta. Usa una clave exclusiva y evita compartirla.
+3. Consulta Privacidad y datos. Carga solo la información necesaria, comprueba el colegio de destino y protege los PDF que descargues. Las solicitudes sobre datos deben seguir el canal institucional que defina la Fundación.
 
-### Un documento no sube
-
-- Confirma que sea PDF.
-- Revisa que el archivo no este dañado.
-- Intenta de nuevo despues de recargar la pagina.
-
-### La pagina se quedo atrasada
-
-- Recarga la vista.
-- Si estas inactivo mucho tiempo, vuelve a iniciar sesion.
-
-## 10. Flujo rapido por perfil
-
-### Colegio
-
-1. Entra al dashboard.
-2. Completa la evaluacion.
-3. Sube los documentos.
-4. Corrige observaciones.
-5. Revisa que el envio quede listo.
-
-### Fundacion
-
-1. Entra al dashboard.
-2. Revisa la lista de colegios.
-3. Filtra por riesgo o estado.
-4. Abre documentos y revision.
-5. Da seguimiento hasta dejar el ciclo consistente.
-
-### Administracion
-
-1. Entra al panel administrativo.
-2. Revisa usuarios y accesos.
-3. Monitorea actividad.
-4. Gestiona ciclos.
-5. Mantiene el orden general del sistema.
-
-Este manual esta pensado para acompañar el uso diario de la plataforma y servir como referencia rapida para usuarios nuevos y para soporte operativo.
+Si una carga falla, revisa el formato, el tamaño y la conexión y reintenta lo pendiente. Si falta un archivo, revisa los filtros, el ciclo, las versiones y la Papelera. Para pedir ayuda, indica la pantalla y el paso del problema sin enviar contraseñas ni datos personales innecesarios. La recuperación automática por correo y el segundo factor aún no forman parte de esta edición.

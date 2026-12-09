@@ -2,6 +2,9 @@ import { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import IndicatorEvidence from "../../../shared/fni/IndicatorEvidence";
+import PermanentDocuments from "../../../shared/fni/PermanentDocuments";
+import { DocumentContextLink } from "../../../shared/fni/DocumentNavigation";
+import { documentTabClass } from "../../../shared/fni/documentNavigationState";
 import { calcIndicatorPct, isIndicatorVisible, isQuestionVisible, statusFromPct } from "../../../shared/fni/logic";
 import {
   AREAS_SCHEMA,
@@ -289,6 +292,21 @@ function SchoolReviewWorkspace({
     schoolId
   )}/documents?cycleId=${encodeURIComponent(cycleId)}`;
 
+  const permanentView = searchParams.get("vista") === "permanentes";
+  const reviewParams = new URLSearchParams(searchParams);
+  reviewParams.delete("vista");
+  const permanentParams = new URLSearchParams(searchParams);
+  permanentParams.set("vista", "permanentes");
+  const reviewNavigation = <nav aria-label="Secciones de revisión del colegio" className="flex flex-wrap gap-x-5 gap-y-1 border-b border-slate-200">
+    <Link to={{ search: reviewParams.toString() }} aria-current={!permanentView ? "page" : undefined} className={documentTabClass(!permanentView)}>Revisión de indicadores</Link>
+    <Link to={{ search: permanentParams.toString() }} aria-current={permanentView ? "page" : undefined} className={documentTabClass(permanentView)}>Documentos permanentes</Link>
+  </nav>;
+
+  if (permanentView) return <div className="space-y-6">
+    <Crumb schoolLabel={resolvedSchoolLabel} />
+    <PermanentDocuments key={schoolId} schoolId={schoolId} schoolLabel={resolvedSchoolLabel} canUpload={true} controls={{ navigation: reviewNavigation, schoolFilter: null, backAction: null }} />
+  </div>;
+
   return (
     <div className="fni-page-shell">
       <Crumb schoolLabel={resolvedSchoolLabel} />
@@ -322,11 +340,13 @@ function SchoolReviewWorkspace({
             Volver al formulario
           </Link>
 
-          <Link to={documentsBaseHref} className="fni-toolbar-button">
+          <DocumentContextLink to={documentsBaseHref} className="fni-toolbar-button">
             Ver documentos
-          </Link>
+          </DocumentContextLink>
         </div>
       </div>
+
+      {reviewNavigation}
 
       <div className="fni-data-panel p-4 text-sm text-slate-600">
         Revisión activa · {summary.aprobados} aprobados · {summary.observados} observados · {summary.bloqueados} bloqueados
@@ -458,12 +478,12 @@ function SchoolReviewWorkspace({
 
                 <div className="flex flex-wrap items-center gap-2">
                   {getIndicatorFiles(row.response).length || row.response.documentRef.trim() || row.response.comments.trim() ? (
-                    <Link
+                    <DocumentContextLink
                       to={`${documentsBaseHref}&indicatorId=${encodeURIComponent(row.indicator.id)}`}
                       className="fni-toolbar-button"
                     >
                       Ver documentos
-                    </Link>
+                    </DocumentContextLink>
                   ) : (
                     <span className="inline-flex cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-medium text-slate-500">
                       Sin documento
